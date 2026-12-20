@@ -66,3 +66,9 @@ ai_attribution: "" # forbid = guard chặn commit/PR ghi tên model hay URL phi�
 pr_title_check: "" # off = không đòi tiêu đề PR `<type>(scope): mô tả` ≤ 100 ký tự
 harness_permissions: "" # own = install.py giữ quyền của dự án (không thêm allow/deny khung); lệnh hook khung theo dạng dự án đang dùng (có ${CLAUDE_PROJECT_DIR} → tuyệt đối, không → `bash .claude/hooks/x.sh`) — ADR-0073
 dev: "pwsh -NoProfile -File ./build.ps1 -Task Run"
+
+# Khoá mới của khung (bản 3.37.0) — bật bằng cách bỏ "# "; vắng khoá = hành vi cũ
+# merge_queue: fifo
+# merge_queue_stall_minutes: 120
+# field_export: ""
+# acceptance_paths: "" # file/thư mục nghiệm thu cách nhau bằng dấu cách, khoá bằng xt.py acceptance lock
