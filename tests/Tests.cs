@@ -100,6 +100,10 @@ namespace XTyping
             foreach (string sample in new[] { native, abc, vni, native.Normalize(NormalizationForm.FormD) })
                 Eq(Legacy.AutoRead(sample, out _), native, "auto " + sample);
             Eq(Legacy.AutoRead("Tôi dùng Tieáng Vieät, TiÕng ViÖt.", out _), "Tôi dùng Tiếng Việt, Tiếng Việt.", "mixed");
+            const string ambiguous = "Hoà bình, khoá cửa, ngoài trời, toán, HOÀN THÀNH.";
+            Eq(Legacy.AutoRead(ambiguous, out _), ambiguous, "do not convert real Unicode to VNI");
+            Eq(Legacy.AutoRead("ngoài Tieáng Vieät", out _), "ngoài Tiếng Việt", "adjacent VNI");
+            Eq(Legacy.Decode("hoà",Alphabet.Vni),"hồ","explicit VNI override");
             Eq(Legacy.FontCode(".VnTimeH"), Alphabet.Tcvn, "ABC font");
             Eq(Legacy.FontCode("VNI-Times"), Alphabet.Vni, "VNI font");
             Eq(Legacy.FontCode("Arial"), Alphabet.Unicode, "Unicode font");
@@ -123,6 +127,13 @@ namespace XTyping
             Eq(b.Suggest("má").Vi.Contains("mã"),true,"ma");
             Eq(b.Suggest("gõ").En.Contains("go"),true,"go");
             Eq(b.Suggest("teh").En.Contains("the"),true,"transposition");
+            Eq(b.Suggest("á").En.Contains("as"),true,"also suggest valid English keystrokes");
+            var extra = new Choices();
+            extra.En.Add("computer");
+            extra.Vi.Add("chào");
+            Eq(b.Suggest("computor",extra).En.First(),"computer","additional English dictionary");
+            Eq(b.Suggest("chao",extra).Vi.Contains("chào"),true,"additional Vietnamese dictionary");
+            Eq(WindowsSpelling.Candidates("abc123").En.Count,0,"proofing skips numbers");
             Eq(b.Suggest("tiếng").Vi.Contains("tiếng"),false,"no duplicate");
             Eq(b.Suggest("tieengs").Vi.First(),"tiếng","telex");
             Eq(b.Suggest("abc123").En.Count,0,"digits");
@@ -140,6 +151,9 @@ namespace XTyping
                 ui.ShowInTaskbar = false;
                 ui.Opacity = 0;
                 ui.Show();
+                var proofing = System.Threading.Tasks.Task.Run(() => WindowsSpelling.Candidates("computor"));
+                if (proofing.Wait(3000))
+                    Console.WriteLine("Optional Windows proofing: {0} suggested spellings.",proofing.Result.En.Count);
                 Editor box = ui.Pad;
                 box.CreateControl();
                 foreach (char c in "Tooi cos two files, xin chaof!")

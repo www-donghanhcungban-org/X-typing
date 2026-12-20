@@ -127,9 +127,9 @@ namespace XTyping
         WordPopup popup;
         Point lastPointer;
         Hit active;
-        int still, hoverVersion;
+        int still, hoverVersion, awayTicks;
         bool fetching;
-        CheckBox hover, outside;
+        CheckBox hover, outside, useSpelling;
         void SetupHover(Panel page)
         {
             hover = Check(page,"Rê chuột để gợi ý",34,531,185);
@@ -163,7 +163,9 @@ namespace XTyping
                 bool valid = active.External == IntPtr.Zero ? ContainsFocus && Pad.Visible :
                     windows.Enabled && windows.IsForeground(active.External);
                 if (valid && (Rectangle.Inflate(active.Area,6,8).Contains(pos) ||
-                    Rectangle.Inflate(popup.Bounds,5,6).Contains(pos))) return;
+                    Rectangle.Inflate(popup.Bounds,5,6).Contains(pos))) { awayTicks = 0; return; }
+                // Allow a diagonal path to the second column from a short word.
+                if (valid && ++awayTicks < 4 && MouseButtons == MouseButtons.None) return;
                 Dismiss();
             }
             if (lastPointer != pos) { lastPointer = pos; still = 0; return; }
@@ -186,10 +188,25 @@ namespace XTyping
                 if (ticket != hoverVersion || IsDisposed || !windows.Enabled || Cursor.Position != pos) return;
             }
             if (hit == null || !hit.Area.Contains(pos)) return;
-            var options = engine.Suggest(hit.Word);
+            Choices supplemental = null;
+            if (useSpelling.Checked)
+            {
+                int ticket = hoverVersion;
+                fetching = true;
+                try
+                {
+                    var query = Task.Run(() => WindowsSpelling.Candidates(hit.Word));
+                    if (await Task.WhenAny(query,Task.Delay(280)) == query) supplemental = await query;
+                }
+                catch (Exception) { /* Keep the local suggestions if proofing is unavailable. */ }
+                finally { fetching = false; }
+                if (IsDisposed || ticket != hoverVersion || Cursor.Position != pos) return;
+            }
+            var options = engine.Suggest(hit.Word,supplemental);
             if (options.En.Count + options.Vi.Count == 0) return;
             if (popup == null) popup = new WordPopup();
             active = hit;
+            awayTicks = 0;
             popup.Present(hit,options,Pick,Dismiss);
         }
         async void Pick(string choice)
