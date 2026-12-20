@@ -4,17 +4,17 @@
 # gate = build → typecheck → lint → test (CI mẫu chạy cùng lệnh qua gate-par: typecheck ∥ lint ∥ build → test song song
 # trong job `gate`, ADR-0039/D-128); gate-fast = format_check → lint → typecheck → test_fast.
 # Autopilot đang chạy mà lint/test rỗng hay no-op (true, :, echo …) = cổng ĐỎ (ADR-0011); CI mẫu đỏ tới khi có lệnh thật.
-lint: "pnpm lint"
-typecheck: "pnpm typecheck"
-test: "pnpm test"
-build: "pnpm build"
-format: "pnpm format"
-setup: "pnpm install --frozen-lockfile"
+lint: "pwsh -NoProfile -File ./build.ps1 -Task Lint"
+typecheck: "pwsh -NoProfile -File ./build.ps1 -Task Check"
+test: "pwsh -NoProfile -File ./build.ps1 -Task Test"
+build: "pwsh -NoProfile -File ./build.ps1 -Task Build"
+format: ""
+setup: "dotnet --list-sdks"
 format_check: "" # sàn M/L: kiểm format không ghi file, đỏ khi lệch
 # Formatter Markdown (prettier, markdownlint…): thêm `GO-NO-GO*.md` vào file ignore của nó (`.prettierignore`,
 # `.markdownlintignore`) — `dev-task.sh format` không ghi file này (dòng ký §5 của người), cổng kiểm sẽ đỏ (AUD-SEC-649).
 coverage: "" # sàn M/L: test có ngưỡng coverage; artefact ra mktemp, không `|| true`
-format_file: "pnpm exec biome format --write {}"
+format_file: ""
 # commit_gate: hook trước `git commit` — fast = gate-fast · full = gate; diff đụng cấu hình cổng → mọi lớp test
 commit_gate: fast
 test_fast: "" # test liên quan file đổi (XT_CHANGED_FILES, mỗi dòng một file); trống → test
@@ -42,7 +42,7 @@ delivery_phase: build
 # author_effort: ""           # low|medium|high|xhigh|max — cần cả hai khi cùng họ (D-161); chỉ dùng cùng model lấy từ cấu hình
 # reviewer_effort: ""
 # CI mẫu 3 job (ADR-0039): job e2e chạy cùng lúc với job gate; khoá rỗng = bỏ qua có log.
-e2e: "" # suite E2E, CI chạy (`dev-task.sh e2e I N`); dùng $XT_SHARD để chia shard, vd npx playwright test --shard=${XT_SHARD:-1/1}
+e2e: "pwsh -NoProfile -File ./build.ps1 -Task UI"
 e2e_setup: "" # trước e2e: cài trình duyệt (vd npx playwright install --with-deps chromium)
 e2e_affected: "" # chỉ spec của lát đang làm (Gate mỗi task); trống = e2e
 audit: "" # audit phụ thuộc (npm audit · pip-audit …)
@@ -51,26 +51,18 @@ attack: "" # tấn công thử: DAST (ZAP baseline/API scan) · fuzz API (schema
 perf: "" # kiểm tải có ngưỡng, đỏ khi vượt ngân sách (vd k6 run với thresholds)
 migration_check: "" # cổng production (ADR-0062): migration tiến + lùi trên bản sao dữ liệu/staging
 rollback: "" # cổng production: diễn tập quay về bản trước (tag/artifact cũ + migration lùi)
-acceptance: "" # cổng production: kiểm thử nghiệm thu theo tiêu chí chấp nhận (UAT tự động)
+acceptance: "pwsh -NoProfile -File ./build.ps1 -Task All"
 # Hợp đồng phát hành có kiểu (ADR-0068 lát A, tuỳ chọn; trống = như cũ): `<khoá>_report` của attack/perf/migration_check/
 # rollback/acceptance = report lệnh đó sinh (JUnit XML · SARIF · pip-audit JSON) — thiếu, cũ hơn lần chạy, 0 test, scan chưa xong = FAIL.
 acceptance_report: "" # vd reports/junit.xml — trong dự án VÀ trong .gitignore (file chưa commit làm hàng `tree` FAIL)
-release_artifacts: "dist/app.tgz"
+release_artifacts: "dist/X-Typing.exe"
 release_approval_days: "" # hạn chữ ký GO-NO-GO §5 để `promotion: approved` (mặc định 30 ngày)
 release_signoff: "" # agent = agent ký §5 GO-NO-GO bằng `xt.py release-sign` khi release-check không FAIL và chỉ còn chữ ký (ADR-0074); trống/human = người ký. Có hiệu lực khi cả cây lẫn bản đã commit ở nhánh chính khai; PR đổi khoá luôn người merge
-preview: "http://127.0.0.1:4317"
-preview_smoke: "node scripts/dev-preview.mjs verify"
+preview: ""
+preview_smoke: ""
 stage_approval: agent # agent tự nghiệm thu giai đoạn (`stage approve` bản trình còn nguyên — ADR-0069, chủ dự án 2026-11-04); human = chỉ người ngoài phiên agent (ADR-0058). Có hiệu lực khi cả cây lẫn bản đã commit ở nhánh chính khai
 claude_min_version: "" # doctor cảnh báo khi Claude Code thấp hơn (LOOP-HARNESS-026)
 ai_attribution: "" # forbid = guard chặn commit/PR ghi tên model hay URL phiên AI (LOOP-HARNESS-027)
 pr_title_check: "" # off = không đòi tiêu đề PR `<type>(scope): mô tả` ≤ 100 ký tự
 harness_permissions: "" # own = install.py giữ quyền của dự án (không thêm allow/deny khung); lệnh hook khung theo dạng dự án đang dùng (có ${CLAUDE_PROJECT_DIR} → tuyệt đối, không → `bash .claude/hooks/x.sh`) — ADR-0073
-dev: "pnpm dev"
-install: "pnpm install --frozen-lockfile"
-migrate: "pnpm migrate up"
-deploy_envs: "dev"
-deploy_dev: "node scripts/dev-preview.mjs deploy"
-smoke_dev: "node scripts/dev-preview.mjs smoke"
-digest_dev: "node scripts/dev-preview.mjs digest"
-rollback_dev: "node scripts/dev-preview.mjs rollback"
-url_dev: "http://127.0.0.1:4317"
+dev: "pwsh -NoProfile -File ./build.ps1 -Task Run"
