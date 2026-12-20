@@ -42,16 +42,11 @@
   ".github/rulesets/main.json": "sha256:d8b467c64569d221c47ad54b75f7350874867d103a2cadd9e3ce29796c20df12",
   ".github/workflows/ci.yml": "sha256:9ea41f99e9c6b04acc9fd6ef4b1666e0f28f2c112b8a602d7057e485568821b8",
   ".github/workflows/merge-gate.yml": "sha256:2ce1f13ff5082f7aba6e994ee1afb63857647bf6e72eb901e13950e1110a94cb",
-  ".github/workflows/pack-acceptance.yml": "sha256:1cb470028a65801c65f13fe79cabcb9c5cea474953fa8a4d13f26093f33896b1",
   ".github/workflows/pr-steward.yml": "sha256:ef9a964020ac67990e996c67ed4647162670250d8f5c9b88911177a3c41d0efb",
   ".github/workflows/pr-title.yml": "sha256:de14a19d5a4bf3427159a46ee7120f7a7cb86691d95e5cc62b33bd3220c7d7d5",
   ".github/workflows/secret-scan.yml": "sha256:66ccb6a3cd4ec3de0940f47712c03cf40c1eb07c98787d45144c1625fec191b1",
   "AGENTS.md": "sha256:ece6275e9ff737e97b2dcd36a1304077d77200e77a0a3af553878f56edc0c87c",
   "CLAUDE.md": "sha256:e1d992d21d1197974b78c92274e946ca081c7def1fa035c47069f2e0d4058e7c",
   "PROGRESS.md": "sha256:d80a03db3cb157ee682314787afb2eb15911b2f4f86da2f564e49106f6f76941",
-  "ops/dev/Dockerfile": "sha256:38a6ccc81660a6e3e64e445314eb507171e44942e383c79b24513c33af2f43bd",
-  "ops/dev/compose.yaml": "sha256:55c7defbb5a7e46982102a6eda40041a30c55f55a255e9cedb6a4ce37a7636e3",
-  "ops/dev/seed.mjs": "sha256:03938530082d9f1c93b03facc8cbae7fff3090783d885dbdb3adf4a9061c6426",
-  "scripts/dev-preview.mjs": "sha256:ac291773833c4b8d3841e112b4e56612cb20087dcb7bd6bdaa92837ee1f1012e",
   "xt.yaml": "sha256:6cdcc2b4bbc4eb88a80bea05dce0daec228aacb29ce53d4c9970efe55441ea9b"
 }
