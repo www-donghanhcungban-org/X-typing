@@ -164,6 +164,7 @@ namespace XTyping
             BuildDictionary(pages[2]);
             SetupHover(pages[0]);
             Navigate(0);
+            Shown += (sender,e) => Pad.Focus();
             if (!testing) SetTray();
             ResumeLayout(true);
         }
@@ -322,7 +323,9 @@ namespace XTyping
             Heading(p,"Từ điển riêng","Giữ nguyên tên riêng, mã thiết bị hoặc chọn cách gõ cho từ thường bị nhầm.");
             TextAt(p,"Mỗi dòng một từ. Ví dụ",34,120,659,26,11,Ink,true);
             TextAt(p,"Revit     giữ nguyên tên phần mềm                 as=á     luôn đổi as thành á",34,153,658,31,10,Soft);
-            var rules = Card(p,new RichTextBox(),"Quy tắc từ điển",34,202,663,255);
+            var rules = Card(p,new RichTextBox(),"Quy tắc từ điển",34,202,663,202);
+            useSpelling = Check(p,"Bổ sung gợi ý từ bộ kiểm tra chính tả Windows trong phiên này",34,413,661);
+            TextAt(p,"Chỉ chuyển từ dưới chuột cho dịch vụ chính tả đã cài, nếu có.",34,441,661,27,9.5f,Soft);
             string saved = "";
             try
             {

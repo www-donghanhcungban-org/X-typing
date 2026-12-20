@@ -30,6 +30,7 @@ Muốn dùng bên ngoài, bật cả **Bật toàn hệ thống** và **Cả ứ
 Bộ gõ xét phím gốc, quy tắc âm tiết và danh sách từ dễ nhầm. Đây là cách đoán theo từ, có thể sai với tên riêng, từ hiếm hoặc từ hợp lệ ở cả hai ngôn ngữ. Gợi ý gồm các từ gần giống và biến thể dấu, không phải từ điển đầy đủ. Khi chưa có ứng viên phù hợp, cột tương ứng hiển thị dấu gạch ngang.
 
 - **Từ điển riêng** nhận một từ mỗi dòng để giữ nguyên, hoặc quy tắc như `as=á`. Nút Lưu ghi vào `%LOCALAPPDATA%\X-Typing\words.txt`.
+- Cũng trong **Từ điển riêng**, có thể bật gợi ý bổ sung từ dịch vụ chính tả của Windows. Mặc định tắt. Nếu bật, chỉ từ dưới chuột được chuyển cho nhà cung cấp chính tả đã cài. Kết quả phụ thuộc gói ngôn ngữ Việt và Anh trên máy. Danh sách tích hợp vẫn dùng được khi dịch vụ thiếu hoặc trả lời chậm.
 - **Ưu tiên Telex** ghép cả chuỗi chưa đúng chính tả. **Giữ nguyên phím** dùng khi nhập mã, địa chỉ, mật khẩu và các chuỗi cần giữ chính xác.
 - **Sửa đoạn đã dán** áp dụng cho vùng chọn hoặc cả ô nếu chưa chọn. Công cụ giữ các URL, email và tên có chữ số thông dụng. Với tài liệu kỹ thuật, nên chọn đoạn cần sửa trước.
 

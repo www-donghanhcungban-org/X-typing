@@ -89,7 +89,7 @@ namespace XTyping
                 (i + 1 < a.Length && a[i] == b[i + 1] && a[i + 1] == b[i] && a.Substring(i + 2) == b.Substring(i + 2));
         }
 
-        public Choices Suggest(string word)
+        public Choices Suggest(string word, Choices supplemental = null)
         {
             var choices = new Choices();
             if (string.IsNullOrWhiteSpace(word) || word.Length > 32) return choices;
@@ -114,6 +114,15 @@ namespace XTyping
                 Vi("tư"); Vi("từ"); Vi("tôi"); Vi("tự");
             }
             if (English.Contains(folded)) En(folded);
+            // Valid Vietnamese readings can also be mistyped English. Only
+            // surface these alternatives on request, never auto-replace them.
+            foreach (string key in English)
+                if (Telex.Compose(key,Modern).Equals(low,StringComparison.OrdinalIgnoreCase)) En(key);
+            if (supplemental != null)
+            {
+                foreach (var suggestion in supplemental.En) En(suggestion);
+                foreach (var suggestion in supplemental.Vi) Vi(suggestion);
+            }
             string root = Telex.Valid(parsed) ? Fold(parsed) : folded;
             foreach (string item in Folded[root]) Vi(item);
             if (root != folded) foreach (string item in Folded[folded]) Vi(item);
@@ -131,7 +140,6 @@ namespace XTyping
                 foreach (string item in Common.Where(w => Near(root,Fold(w))).Take(6)) Vi(item);
             foreach (string item in English.Where(w => Near(folded,w.ToLowerInvariant()))
                 .OrderByDescending(w => w[0] == folded[0]).ThenBy(w => w, StringComparer.OrdinalIgnoreCase)) En(item);
-            if (choices.En.Count == 0 && !Ascii.IsMatch(low)) En(folded);
             return choices;
         }
     }

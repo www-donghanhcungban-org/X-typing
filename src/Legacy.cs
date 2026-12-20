@@ -104,15 +104,18 @@ namespace XTyping
         static readonly Regex VietMark = new Regex(@"[ĂăĐđĨĩŨũƠơƯư\u1ea0-\u1ef9\p{M}]", RegexOptions.Compiled);
         static Alphabet Guess(string word, Alphabet hint)
         {
-            if (VietMark.IsMatch(word) || word.All(c => c < 128)) return Alphabet.Unicode;
+            // "hoà", "khoá" and "ngoài" contain valid VNI pairs as well.
+            // A valid Unicode syllable wins an ambiguous match. The user can
+            // still select a specific source when the original is known.
+            if (VietMark.IsMatch(word) || word.All(c => c < 128) || Telex.Valid(word)) return Alphabet.Unicode;
             bool v = VniPair.IsMatch(word), a = AbcMark.IsMatch(word);
             string fromV = Decode(word, Alphabet.Vni), fromA = Decode(word, Alphabet.Tcvn);
             bool validV = fromV != word && Telex.Valid(fromV);
             bool validA = fromA != word && Telex.Valid(fromA);
             if (v && validV) return Alphabet.Vni;
-            if (a && validA && !Telex.Valid(word)) return Alphabet.Tcvn;
-            if (hint == Alphabet.Vni && validV && !Telex.Valid(word)) return hint;
-            if (hint == Alphabet.Tcvn && validA && (!Telex.Valid(word) || a)) return hint;
+            if (a && validA) return Alphabet.Tcvn;
+            if (hint == Alphabet.Vni && validV) return hint;
+            if (hint == Alphabet.Tcvn && validA) return hint;
             // Avoid corrupting valid Unicode, foreign names, currency and punctuation.
             return Alphabet.Unicode;
         }
