@@ -426,14 +426,15 @@ namespace XTyping
             var old = read();
             if (old == null || old.Item1 != old.Item2 || old.Item1 < remove) return false;
             int end = old.Item1, start = end - remove;
-            if (!select(start,end)) return false;
+            var target = Tuple.Create(start,end);
+            bool confirmed = select(start,end);
             var selected = read();
-            if (selected == null || selected.Item1 != start || selected.Item2 != end) return false;
-            if (replace()) return true;
-            // A timeout does not establish whether the target processed the edit.
-            // Collapse only a selection that is still exactly the one we made.
-            var remaining = read();
-            if (remaining != null && remaining.Equals(selected)) select(end,end);
+            if (confirmed && target.Equals(selected) && replace()) return true;
+            // SendMessageTimeout can report a timeout even after the selection
+            // has been applied. Recheck before restoring, including failed reads.
+            if (selected != null && !target.Equals(selected)) return false;
+            var remaining = read() ?? read();
+            if (target.Equals(remaining)) select(end,end);
             return false;
         }
 
@@ -441,7 +442,7 @@ namespace XTyping
         {
             const uint flags = 0x23, timeout = 25;
             var timer = Stopwatch.StartNew();
-            bool Ready() => timer.ElapsedMilliseconds < 85 && GetForegroundWindow() == c.Window &&
+            bool Ready() => timer.ElapsedMilliseconds < 175 && GetForegroundWindow() == c.Window &&
                 c.Epoch == Volatile.Read(ref epoch) && Focus(GetWindowThreadProcessId(c.Window,out _)) == c.Focus &&
                 !ProtectedEdit(c.Focus);
             Tuple<int,int> Read()
@@ -453,7 +454,7 @@ namespace XTyping
             bool attempted = false;
             bool Select(int start,int end)
             {
-                if (!Ready()) return false;
+                if (!Ready() || (start != end && timer.ElapsedMilliseconds > 35)) return false;
                 // After a timeout, forwarding the original key might overwrite the selection.
                 attempted = true;
                 return SendMessageTimeout(c.Focus,0xB1,new IntPtr(start),new IntPtr(end),
@@ -461,7 +462,7 @@ namespace XTyping
             }
             bool Replace()
             {
-                if (!Ready()) return false;
+                if (!Ready() || timer.ElapsedMilliseconds > 85) return false;
                 attempted = true;
                 return ReplaceSelection(c.Focus,0xC2,new IntPtr(1),edit.Insert,flags,timeout,out _) != IntPtr.Zero;
             }

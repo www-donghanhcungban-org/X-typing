@@ -72,6 +72,17 @@ namespace XTyping
             bool Select(int a,int b) { range = Tuple.Create(a,b); return true; }
             Eq(WindowsInput.ReplaceSuffix(1,() => range,Select,() => false),false,"replacement failed");
             Eq(range,Tuple.Create(1,1),"failed replacement restores caret");
+            int reads = 0;
+            Eq(WindowsInput.ReplaceSuffix(1,() => ++reads == 2 ? null : range,Select,() => true),false,
+                "timeout after selecting suffix");
+            Eq(range,Tuple.Create(1,1),"restore selection after read timeout");
+            Eq(WindowsInput.ReplaceSuffix(1,() => range,(a,b) => { Select(a,b); return false; },() => true),
+                false,"timeout after applied select");
+            Eq(range,Tuple.Create(1,1),"restore selection after select timeout");
+            Eq(WindowsInput.ReplaceSuffix(1,() => range,Select,() => { Select(2,3); return false; }),false,
+                "externally changed selection");
+            Eq(range,Tuple.Create(2,3),"never change unrelated selection");
+            Select(1,1);
             Eq(WindowsInput.ReplaceSuffix(2,() => range,Select,() => true),false,"insufficient text");
             Eq(WindowsInput.ReplaceSuffix(1,() => Tuple.Create(0,1),Select,() => true),false,"existing selection");
             Eq(WindowsInput.ReplaceSuffix(1,() => range,Select,() =>
