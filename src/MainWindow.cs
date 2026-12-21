@@ -8,7 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("X-Typing")]
-[assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.1.0.0")]
 namespace XTyping
 {
     internal static class Program
@@ -157,7 +157,8 @@ namespace XTyping
             TextAt(side,"BỘ GÕ WINDOWS",22,368,166,27,9,Color.FromArgb(147,180,190),true);
             power = ActionAt(side,"Bật toàn hệ thống",18,403,172,ToggleSystem,true);
             status = TextAt(side,"Chỉ gõ trong X-Typing",21,447,171,64,9.5f,Color.White);
-            TextAt(side,"1.0    •    Ngoại tuyến",21,557,169,32,9,Color.FromArgb(180,203,215));
+            TextAt(side,"Ctrl+Alt+F8  Gõ trực tiếp\nCtrl+Alt+F7  Gõ nhanh",21,290,181,65,9.5f,Color.White);
+            TextAt(side,"1.1    •    Ngoại tuyến",21,557,169,32,9,Color.FromArgb(180,203,215));
             notice = TextAt(this,"",242,567,660,40,9.5f,Accent,true);
             BuildPad(pages[0]);
             BuildConversion(pages[1]);
@@ -190,6 +191,7 @@ namespace XTyping
         {
             var menu = new ContextMenuStrip();
             menu.Items.Add("Mở X-Typing", null, (s,e) => RestoreWindow());
+            menu.Items.Add("Gõ nhanh Unicode", null, (s,e) => ShowQuickEntry());
             var toggle = menu.Items.Add("Bật gõ toàn hệ thống", null, (s,e) => ToggleSystem());
             menu.Opening += (s,e) => toggle.Text = windows.Enabled ? "Tắt gõ toàn hệ thống" : "Bật gõ toàn hệ thống";
             menu.Items.Add("Thoát", null, (s,e) => Close());
@@ -204,7 +206,7 @@ namespace XTyping
         {
             try
             {
-                if (windows.Enabled) windows.Dispose();
+                if (windows.Enabled) { UnbindKeys(); windows.Dispose(); }
                 else
                 {
                     if (engine.Mode == Mode.Literal) mode.SelectedIndex = 0;
@@ -216,6 +218,7 @@ namespace XTyping
                 status.Text = windows.Status;
                 if (tray != null) tray.Text = windows.Enabled ? "X-Typing • Đang bật" : "X-Typing • Đã tắt";
                 notice.Text = windows.Enabled ? "Dùng ENG (US) và tắt bộ gõ khác. Thu nhỏ để chạy ở khay hệ thống." : "Đã tắt gõ ngoài ứng dụng.";
+                if (windows.Enabled) BindKeys();
             }
             catch (Win32Exception ex) { notice.Text = "Windows chưa cho phép bật bộ gõ. " + ex.Message; }
         }
@@ -224,6 +227,8 @@ namespace XTyping
             if (disposing)
             {
                 StopHover();
+                UnbindKeys();
+                quick?.Close();
                 clock.Dispose();
                 windows.Dispose();
                 if (tray != null) { tray.Visible = false; tray.ContextMenuStrip.Dispose(); tray.Dispose(); }

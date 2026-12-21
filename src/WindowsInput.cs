@@ -63,6 +63,7 @@ namespace XTyping
             public Alphabet Encoding;
             public string Font;
             public int Timestamp, Epoch;
+            public bool Direct;
         }
         readonly Callback keyboard, mouse;
         IntPtr keyboardHandle, mouseHandle;
@@ -81,7 +82,8 @@ namespace XTyping
                 Field c = current;
                 if (!Enabled) return "Chỉ gõ trong X-Typing";
                 if (Paused) return "Đang tạm dừng";
-                if (c == null) return "Đang chờ ô soạn thảo phù hợp";
+                if (c == null) return "Chờ ô nhập • Ctrl+Alt+F8 để bật gõ trực tiếp";
+                if (c.Direct) return "Đang gõ trực tiếp • F8 cùng Ctrl+Alt để tắt";
                 return (c.Font ?? "Font mặc định") + "  ·  " + Legacy.Names[(int)(Target == Alphabet.Auto ? c.Encoding : Target)];
             }
         }
@@ -118,6 +120,7 @@ namespace XTyping
         }
         public void Dispose()
         {
+            Interlocked.Exchange(ref manual,null);
             Interlocked.Increment(ref generation);
             if (keyboardHandle != IntPtr.Zero) UnhookWindowsHookEx(keyboardHandle);
             if (mouseHandle != IntPtr.Zero) UnhookWindowsHookEx(mouseHandle);
@@ -131,32 +134,109 @@ namespace XTyping
         }
         internal static bool Accept(bool password, bool readOnly, bool editor) =>
             !password && !readOnly && editor;
-        Field Inspect()
+        sealed class TargetWindow
+        {
+            public IntPtr Window, Focus;
+            public int Pid;
+        }
+        TargetWindow manual;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int count);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+        static extern int GetWindowLong(IntPtr hwnd, int index);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern uint MapVirtualKeyEx(uint key, uint mapping, IntPtr layout);
+        static string ClassOf(IntPtr hwnd)
+        {
+            var name = new System.Text.StringBuilder(160);
+            GetClassName(hwnd,name,name.Capacity);
+            return name.ToString();
+        }
+        static bool ProtectedEdit(IntPtr focus)
+        {
+            if (focus == IntPtr.Zero) return false;
+            string cls = ClassOf(focus);
+            if (!cls.Equals("Edit",StringComparison.OrdinalIgnoreCase) &&
+                !cls.StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase) &&
+                !cls.StartsWith("WindowsForms10.EDIT",StringComparison.OrdinalIgnoreCase)) return false;
+            return (GetWindowLong(focus,-16) & (0x20 | 0x800)) != 0;
+        }
+        internal static bool IsTerminal(string name) =>
+            name.Equals("CASCADIA_HOSTING_WINDOW_CLASS",StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("ConsoleWindowClass",StringComparison.OrdinalIgnoreCase);
+        internal static bool CanType(bool password, bool readOnly, bool focused, bool edit,
+            bool document, bool writable, bool terminal, bool direct)
+        {
+            if (password || (readOnly && !terminal)) return false;
+            if (direct) return true;
+            return !terminal && focused && (edit || document || writable);
+        }
+        internal static bool MatchesLayout(int key, uint mapped) =>
+            key >= 65 && key <= 90 && mapped == (uint)key;
+
+        public bool ToggleDirect()
+        {
+            Reset();
+            var hwnd = GetForegroundWindow();
+            uint thread = GetWindowThreadProcessId(hwnd,out int pid);
+            var old = Interlocked.Exchange(ref manual,null);
+            if (hwnd == IntPtr.Zero || thread == 0 || pid == ownId || old?.Window == hwnd) return false;
+            var focus = Focus(thread);
+            if (ProtectedEdit(focus)) return false;
+            Interlocked.Exchange(ref manual,new TargetWindow { Window = hwnd, Focus = focus, Pid = pid });
+            return true;
+        }
+        void CancelDirect()
+        {
+            Interlocked.Exchange(ref manual,null);
+            Reset();
+        }
+        Field Inspect(bool allowDirect = false)
         {
             int version = Volatile.Read(ref epoch);
             IntPtr hwnd = GetForegroundWindow();
             uint thread = GetWindowThreadProcessId(hwnd, out int pid);
-            if (hwnd == IntPtr.Zero || pid == ownId || thread == 0) return null;
-            IntPtr focus = Focus(thread);
-            if (focus == IntPtr.Zero) return null;
+            var request = Volatile.Read(ref manual);
+            IntPtr focus = thread == 0 ? IntPtr.Zero : Focus(thread);
+            bool direct = request != null && request.Window == hwnd && request.Pid == pid && request.Focus == focus;
+            if (allowDirect && request != null && !direct) Interlocked.CompareExchange(ref manual,null,request);
+            if (hwnd == IntPtr.Zero || pid == ownId || thread == 0 || ProtectedEdit(focus)) return null;
+            if (!allowDirect && direct) return null;
+            if (focus == IntPtr.Zero && !direct) return null;
+            bool terminal = IsTerminal(ClassOf(hwnd));
+            if (terminal && !direct) return null;
             var element = AutomationElement.FocusedElement;
-            if (element == null || !element.Current.HasKeyboardFocus ||
-                !Equals(element.GetCurrentPropertyValue(AutomationElement.IsPasswordProperty, true), false))
-                return null;
-            var type = element.Current.ControlType;
-            bool editor = type == ControlType.Edit || type == ControlType.Document;
-            bool readOnly = element.TryGetCurrentPattern(ValuePattern.Pattern, out object value) &&
-                            ((ValuePattern)value).Current.IsReadOnly;
-            if (!Accept(element.Current.IsPassword, readOnly, editor)) return null;
+            if (element == null && !direct) return null;
+            bool focused = element != null && element.Current.HasKeyboardFocus;
+            bool password = element != null && element.Current.IsPassword;
+            if (password) return null;
+            var type = element?.Current.ControlType;
+            object value = null;
+            bool hasValue = element != null && element.TryGetCurrentPattern(ValuePattern.Pattern,out value);
+            bool readOnly = hasValue && ((ValuePattern)value).Current.IsReadOnly;
+            bool textValue = hasValue && !readOnly && (type == ControlType.Custom ||
+                type == ControlType.Pane || type == ControlType.Text || type == ControlType.ComboBox);
+            if (!CanType(password,readOnly,focused,type == ControlType.Edit,
+                type == ControlType.Document,textValue,terminal,direct)) return null;
             string font = null;
-            if (element.TryGetCurrentPattern(TextPattern.Pattern, out object pattern))
+            // Font support is optional; a missing TextPattern must not disable input.
+            if (!direct)
             {
-                var ranges = ((TextPattern)pattern).GetSelection();
-                if (ranges.Length > 1) return null;
-                if (ranges.Length == 1) font = ranges[0].GetAttributeValue(TextPattern.FontNameAttribute) as string;
+                try
+                {
+                    if (element.TryGetCurrentPattern(TextPattern.Pattern,out object pattern))
+                    {
+                        var ranges = ((TextPattern)pattern).GetSelection();
+                        if (ranges.Length > 1) return null;
+                        if (ranges.Length == 1) font = ranges[0].GetAttributeValue(TextPattern.FontNameAttribute) as string;
+                    }
+                }
+                catch (Exception ex) when (ex is InvalidOperationException || ex is COMException || ex is NotSupportedException)
+                { font = null; }
             }
-            if (hwnd != GetForegroundWindow() || focus != Focus(thread) || !element.Current.HasKeyboardFocus) return null;
-            return new Field { Window = hwnd, Focus = focus, Font = font,
+            if (hwnd != GetForegroundWindow() || focus != Focus(thread) || (!direct && !element.Current.HasKeyboardFocus)) return null;
+            return new Field { Window = hwnd, Focus = focus, Font = font, Direct = direct,
                 Encoding = Legacy.FontCode(font), Timestamp = Environment.TickCount, Epoch = version };
         }
         void Watch(int id)
@@ -164,7 +244,7 @@ namespace XTyping
             while (Volatile.Read(ref generation) == id)
             {
                 Field next = null;
-                try { next = Inspect(); }
+                try { next = Inspect(true); }
                 catch (Exception) { /* Provider closed, unsupported, or denied. Pass through. */ }
                 if (Volatile.Read(ref generation) != id) return;
                 Field old = current;
@@ -174,7 +254,7 @@ namespace XTyping
                     if (next != null) next.Epoch = nextEpoch;
                 }
                 current = next;
-                Thread.Sleep(120);
+                Thread.Sleep(65);
             }
         }
 
@@ -196,7 +276,8 @@ namespace XTyping
             {
                 input.Add(Key(0, ch, 4)); input.Add(Key(0, ch, 6));
             }
-            if (c.Window != GetForegroundWindow() || c.Epoch != Volatile.Read(ref epoch)) { Reset(); return false; }
+            if (c.Window != GetForegroundWindow() || c.Epoch != Volatile.Read(ref epoch) ||
+                Focus(GetWindowThreadProcessId(c.Window,out _)) != c.Focus || ProtectedEdit(c.Focus)) { Reset(); return false; }
             if (input.Count == 0) return true;
             uint sent = SendInput((uint)input.Count, input.ToArray(), StructureSize);
             if (sent != input.Count) Reset();
@@ -211,17 +292,21 @@ namespace XTyping
         bool ProcessKey(int vk)
         {
             if (vk == 0x10 || vk == 0xa0 || vk == 0xa1) return false;
+            var requested = Volatile.Read(ref manual);
+            if (requested != null && (GetForegroundWindow() != requested.Window || vk == 9 || vk == 13 || vk == 27))
+            { CancelDirect(); return false; }
             Field c = current;
-            if (c == null || Paused || engine.Mode == Mode.Literal || c.Epoch != Volatile.Read(ref epoch)
+            if (c == null || c.Direct != (requested != null) || Paused || engine.Mode == Mode.Literal || c.Epoch != Volatile.Read(ref epoch)
                 || unchecked((uint)(Environment.TickCount - c.Timestamp)) > 600 ||
                 c.Window != GetForegroundWindow())
             { session.Reset(); return false; }
             if (c.Epoch != composingEpoch) { session.Reset(); composingEpoch = c.Epoch; }
             uint thread = GetWindowThreadProcessId(c.Window, out _);
-            if (Focus(thread) != c.Focus || (GetKeyboardLayout(thread).ToInt64() & 0xffff) != 0x0409)
+            if (Focus(thread) != c.Focus || ProtectedEdit(c.Focus) ||
+                (vk >= 65 && vk <= 90 && !MatchesLayout(vk,MapVirtualKeyEx((uint)vk,2,GetKeyboardLayout(thread)))))
             { session.Reset(); return false; }
-            if (Down(17) || Down(18) || Down(91) || Down(92) || vk == 9 || vk == 13 || vk == 27)
-            { Reset(); return false; }
+            if (vk == 9 || vk == 13 || vk == 27) { Reset(); return false; }
+            if (Down(17) || Down(18) || Down(91) || Down(92)) { session.Reset(); return false; }
             if (vk == 0x78 && session.Active && !Down(16)) return Emit(session.Toggle(), c);
             if (vk == 8 && !Down(16)) return Emit(session.Backspace(), c);
             if (vk >= 65 && vk <= 90)

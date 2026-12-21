@@ -142,6 +142,26 @@ namespace XTyping
             Eq(WindowsInput.Accept(false,false,false),false,"non-editor");
             Eq(WindowsInput.StructureSize,IntPtr.Size == 8 ? 40 : 28,"Win32 input size");
         }
+        static void Compatibility()
+        {
+            Eq(WindowsInput.IsTerminal("CASCADIA_HOSTING_WINDOW_CLASS"),true,"Windows Terminal");
+            Eq(WindowsInput.IsTerminal("ConsoleWindowClass"),true,"cmd");
+            Eq(WindowsInput.IsTerminal("Chrome_WidgetWin_1"),false,"Electron");
+            Eq(WindowsInput.CanType(false,false,true,false,false,true,false,false),true,"custom writable chat");
+            Eq(WindowsInput.CanType(false,false,true,false,false,false,false,false),false,"non editor");
+            Eq(WindowsInput.CanType(false,false,false,false,false,false,false,true),true,"explicit custom field");
+            Eq(WindowsInput.CanType(false,true,true,false,true,false,true,false),false,"terminal automatic disabled");
+            Eq(WindowsInput.CanType(false,true,true,false,true,false,true,true),true,"terminal explicit");
+            Eq(WindowsInput.CanType(false,true,true,true,false,false,false,true),false,"readonly");
+            foreach (bool direct in new[]{true,false})
+                foreach (bool terminal in new[]{true,false})
+                    Eq(WindowsInput.CanType(true,false,true,true,true,true,terminal,direct),false,"password");
+            for (int i = 65; i <= 90; i++)
+            {
+                Eq(WindowsInput.MatchesLayout(i,(uint)i),true,"Latin layout");
+                Eq(WindowsInput.MatchesLayout(i,0x410),false,"other script");
+            }
+        }
         static void Interface()
         {
             Application.EnableVisualStyles();
@@ -151,6 +171,13 @@ namespace XTyping
                 ui.ShowInTaskbar = false;
                 ui.Opacity = 0;
                 ui.Show();
+                ui.ShowQuickEntry();
+                var quick = Application.OpenForms.Cast<Form>().Single(f => f.Text.Contains("Gõ nhanh"));
+                var input = quick.Controls.OfType<Panel>().SelectMany(card => card.Controls.OfType<Editor>()).Single();
+                foreach (char key in "Tieengs Vieetj two")
+                    if (!input.Feed(key)) input.SelectedText = key.ToString();
+                Eq(input.Text,"Tiếng Việt two","quick input");
+                quick.Close();
                 var proofing = System.Threading.Tasks.Task.Run(() => WindowsSpelling.Candidates("computor"));
                 if (proofing.Wait(3000))
                     Console.WriteLine("Optional Windows proofing: {0} suggested spellings.",proofing.Result.En.Count);
@@ -204,6 +231,7 @@ namespace XTyping
             Engine();
             Encodings();
             Suggestions();
+            Compatibility();
             if (args.Length > 0 && (args[0] == "All" || args[0] == "UI")) Interface();
             Console.WriteLine($"{count - failures}/{count} passed");
             return failures == 0 ? 0 : 1;
