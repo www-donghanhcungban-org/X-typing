@@ -1,6 +1,6 @@
 # X-Typing
 
-Bộ gõ Việt – Anh cho Windows 10/11 x64. Chạy ngoại tuyến, có ô soạn thảo, gợi ý dưới chuột, từ điển riêng và bộ chuyển mã. Chưa ký số.
+Bộ gõ Việt – Anh cho Windows 10/11 x64. Gõ ngoại tuyến, có ô soạn thảo, gợi ý dưới chuột, từ điển riêng và bộ chuyển mã. Chưa ký số.
 
 ## Bắt đầu
 
@@ -8,6 +8,14 @@ Bộ gõ Việt – Anh cho Windows 10/11 x64. Chạy ngoại tuyến, có ô so
 2. Đặt bàn phím Windows thành **ENG (US)**. Tạm tắt UniKey, EVKey hoặc bộ gõ khác nếu đang chạy.
 3. Trong **Soạn thảo**, chọn **Tự động Việt / Anh**. Thử gõ `Tooi cos two files` để nhận **Tôi có two files**.
 4. X-Typing tự bật gõ toàn hệ thống khi mở. Thu nhỏ để giữ ứng dụng ở khay hệ thống. Nhấp phải biểu tượng X để tắt gõ, thoát hoặc chọn **Khởi động cùng Windows** một lần để tự chạy ở khay khi đăng nhập. Giữ tệp EXE tại vị trí đã chọn.
+
+### Cập nhật OTA từ bản 1.2.0
+
+Bản 1.1.0 trở về trước cần thay EXE thủ công một lần. Đặt ứng dụng trong thư mục cá nhân có quyền ghi. Khi mở và mỗi 12 giờ, X-Typing kiểm tra bản ổn định trên GitHub Releases, tải bản mới hơn và thay EXE. Bản đang chạy tiếp tục gõ cho đến khi bạn thoát. Mở lại để dùng phiên bản mới.
+
+- Nhấp phải biểu tượng X để bỏ chọn **Tự động cập nhật** hoặc chọn **Kiểm tra cập nhật…** để kiểm tra và cài ngay nếu có bản mới. Khi mất mạng, bộ gõ vẫn hoạt động. Không chạy cập nhật với quyền quản trị.
+- OTA gửi yêu cầu HTTPS tới GitHub kèm phiên bản ứng dụng, không gửi nội dung gõ hay từ điển. Bản tải được kiểm tra theo URL, kích thước, SHA-256 do GitHub cung cấp, tên và phiên bản .NET. Cơ chế này dựa vào quyền phát hành của kho GitHub. EXE chưa có chữ ký số độc lập.
+- Để khôi phục, thoát ứng dụng, đổi tên EXE mới rồi đổi tên `X-Typing.exe.ota.bak` về `X-Typing.exe`. Nếu cần giữ bản cũ, tắt cập nhật trước khi khôi phục hoặc tạo tệp trống `%LOCALAPPDATA%\X-Typing\ota.disabled`.
 
 ### Zalo, Terminal và các ô nhập đặc biệt
 

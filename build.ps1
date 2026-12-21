@@ -11,7 +11,7 @@ try {
     $compiler = Join-Path $Matches[2] "$($Matches[1])\Roslyn\bincore\csc.dll"
     $sources = @(Get-ChildItem src -Filter *.cs -Recurse -File | Sort-Object Name | ForEach-Object { $_.FullName })
     $tests = @(Get-ChildItem tests -Filter *.cs -Recurse -File | Sort-Object Name | ForEach-Object { $_.FullName })
-    $references = @('mscorlib', 'System', 'System.Core', 'System.Windows.Forms', 'System.Drawing',
+    $references = @('mscorlib', 'System', 'System.Core', 'System.Web.Extensions', 'System.Windows.Forms', 'System.Drawing',
         'WPF\UIAutomationClient', 'WPF\UIAutomationTypes', 'WPF\WindowsBase')
     $flags = @('/noconfig','/nostdlib+','/langversion:latest','/utf8output','/nologo','/deterministic+',
         '/optimize+','/warn:4','/warnaserror+','/codepage:65001',"/pathmap:$PSScriptRoot=/_")
