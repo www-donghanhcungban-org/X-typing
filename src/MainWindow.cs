@@ -165,7 +165,12 @@ namespace XTyping
             BuildDictionary(pages[2]);
             SetupHover(pages[0]);
             Navigate(0);
-            Shown += (sender,e) => Pad.Focus();
+            Shown += (sender,e) =>
+            {
+                if (!testing && !windows.Enabled) ToggleSystem();
+                if (!testing && Environment.GetCommandLineArgs().Contains("--tray")) Hide();
+                else Pad.Focus();
+            };
             if (!testing) SetTray();
             ResumeLayout(true);
         }
@@ -194,6 +199,29 @@ namespace XTyping
             menu.Items.Add("Gõ nhanh Unicode", null, (s,e) => ShowQuickEntry());
             var toggle = menu.Items.Add("Bật gõ toàn hệ thống", null, (s,e) => ToggleSystem());
             menu.Opening += (s,e) => toggle.Text = windows.Enabled ? "Tắt gõ toàn hệ thống" : "Bật gõ toàn hệ thống";
+            var login = new ToolStripMenuItem("Khởi động cùng Windows");
+            const string key = @"Software\Microsoft\Windows\CurrentVersion\Run";
+            string command = "\"" + Application.ExecutablePath + "\" --tray";
+            try
+            {
+                using (var run = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(key))
+                    login.Checked = command.Equals(run?.GetValue("X-Typing"));
+            }
+            catch (Exception) { login.Enabled = false; }
+            login.Click += (s,e) =>
+            {
+                try
+                {
+                    using (var run = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(key))
+                    {
+                        if (login.Checked) run.DeleteValue("X-Typing",false);
+                        else run.SetValue("X-Typing",command);
+                        login.Checked = !login.Checked;
+                    }
+                }
+                catch (Exception ex) { MessageBox.Show(ex.Message,"X-Typing"); }
+            };
+            menu.Items.Add(login);
             menu.Items.Add("Thoát", null, (s,e) => Close());
             tray = new NotifyIcon { Icon = Icon, Text = "X-Typing", ContextMenuStrip = menu, Visible = true };
             tray.DoubleClick += (s,e) => RestoreWindow();
@@ -217,7 +245,7 @@ namespace XTyping
                 power.ForeColor = windows.Enabled ? Ink : Color.White;
                 status.Text = windows.Status;
                 if (tray != null) tray.Text = windows.Enabled ? "X-Typing • Đang bật" : "X-Typing • Đã tắt";
-                notice.Text = windows.Enabled ? "Dùng ENG (US) và tắt bộ gõ khác. Thu nhỏ để chạy ở khay hệ thống." : "Đã tắt gõ ngoài ứng dụng.";
+                notice.Text = windows.Enabled ? "Tự động gõ cả Terminal. Tắt bộ gõ trước khi nhập mật khẩu trong Terminal." : "Đã tắt gõ ngoài ứng dụng.";
                 if (windows.Enabled) BindKeys();
             }
             catch (Win32Exception ex) { notice.Text = "Windows chưa cho phép bật bộ gõ. " + ex.Message; }

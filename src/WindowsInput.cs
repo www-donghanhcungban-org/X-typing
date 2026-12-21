@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 namespace XTyping
 {
-    // An opt-in, session-only input method. No network, clipboard or file access.
+    // A session-only input method. No network, clipboard or file access.
     // Never call slow accessibility providers on the low-level input callback.
     internal sealed partial class WindowsInput : IDisposable
     {
@@ -63,7 +63,7 @@ namespace XTyping
             public Alphabet Encoding;
             public string Font;
             public int Timestamp, Epoch;
-            public bool Direct;
+            public bool Direct, Terminal;
         }
         readonly Callback keyboard, mouse;
         IntPtr keyboardHandle, mouseHandle;
@@ -83,6 +83,7 @@ namespace XTyping
                 if (!Enabled) return "Chỉ gõ trong X-Typing";
                 if (Paused) return "Đang tạm dừng";
                 if (c == null) return "Chờ ô nhập • Ctrl+Alt+F8 để bật gõ trực tiếp";
+                if (c.Terminal) return "Terminal • Tự động Việt / Anh";
                 if (c.Direct) return "Đang gõ trực tiếp • F8 cùng Ctrl+Alt để tắt";
                 return (c.Font ?? "Font mặc định") + "  ·  " + Legacy.Names[(int)(Target == Alphabet.Auto ? c.Encoding : Target)];
             }
@@ -169,12 +170,27 @@ namespace XTyping
             bool document, bool writable, bool terminal, bool direct)
         {
             if (password || (readOnly && !terminal)) return false;
-            if (direct) return true;
-            return !terminal && focused && (edit || document || writable);
+            if (terminal || direct) return true;
+            return focused && (edit || document || writable);
         }
         internal static bool MatchesLayout(int key, uint mapped) =>
             key >= 65 && key <= 90 && mapped == (uint)key;
 
+        internal static bool IsChatHost(string process, string windowClass) =>
+            string.Equals(process,"Zalo",StringComparison.OrdinalIgnoreCase) &&
+            windowClass.StartsWith("Chrome_WidgetWin_",StringComparison.OrdinalIgnoreCase);
+        int lastPid;
+        string lastProcess;
+        bool IsChat(int pid,string cls)
+        {
+            if (!cls.StartsWith("Chrome_WidgetWin_",StringComparison.OrdinalIgnoreCase)) return false;
+            if (pid != lastPid)
+            {
+                using (var app = Process.GetProcessById(pid)) lastProcess = app.ProcessName;
+                lastPid = pid;
+            }
+            return IsChatHost(lastProcess,cls);
+        }
         public bool ToggleDirect()
         {
             Reset();
@@ -203,11 +219,13 @@ namespace XTyping
             if (allowDirect && request != null && !direct) Interlocked.CompareExchange(ref manual,null,request);
             if (hwnd == IntPtr.Zero || pid == ownId || thread == 0 || ProtectedEdit(focus)) return null;
             if (!allowDirect && direct) return null;
-            if (focus == IntPtr.Zero && !direct) return null;
-            bool terminal = IsTerminal(ClassOf(hwnd));
-            if (terminal && !direct) return null;
+            string cls = ClassOf(hwnd);
+            bool terminal = IsTerminal(cls);
+            if (terminal && !allowDirect) return null;
+            bool chat = allowDirect && IsChat(pid,cls);
+            if (focus == IntPtr.Zero && !direct && !terminal && !chat) return null;
             var element = AutomationElement.FocusedElement;
-            if (element == null && !direct) return null;
+            if (element == null && !direct && !terminal && !chat) return null;
             bool focused = element != null && element.Current.HasKeyboardFocus;
             bool password = element != null && element.Current.IsPassword;
             if (password) return null;
@@ -218,10 +236,10 @@ namespace XTyping
             bool textValue = hasValue && !readOnly && (type == ControlType.Custom ||
                 type == ControlType.Pane || type == ControlType.Text || type == ControlType.ComboBox);
             if (!CanType(password,readOnly,focused,type == ControlType.Edit,
-                type == ControlType.Document,textValue,terminal,direct)) return null;
+                type == ControlType.Document,textValue,terminal,direct || chat)) return null;
             string font = null;
             // Font support is optional; a missing TextPattern must not disable input.
-            if (!direct)
+            if (!direct && !terminal && element != null)
             {
                 try
                 {
@@ -235,8 +253,8 @@ namespace XTyping
                 catch (Exception ex) when (ex is InvalidOperationException || ex is COMException || ex is NotSupportedException)
                 { font = null; }
             }
-            if (hwnd != GetForegroundWindow() || focus != Focus(thread) || (!direct && !element.Current.HasKeyboardFocus)) return null;
-            return new Field { Window = hwnd, Focus = focus, Font = font, Direct = direct,
+            if (hwnd != GetForegroundWindow() || focus != Focus(thread) || (!direct && !terminal && !chat && !element.Current.HasKeyboardFocus)) return null;
+            return new Field { Window = hwnd, Focus = focus, Font = font, Direct = direct, Terminal = terminal,
                 Encoding = Legacy.FontCode(font), Timestamp = Environment.TickCount, Epoch = version };
         }
         void Watch(int id)
@@ -305,7 +323,7 @@ namespace XTyping
             if (Focus(thread) != c.Focus || ProtectedEdit(c.Focus) ||
                 (vk >= 65 && vk <= 90 && !MatchesLayout(vk,MapVirtualKeyEx((uint)vk,2,GetKeyboardLayout(thread)))))
             { session.Reset(); return false; }
-            if (vk == 9 || vk == 13 || vk == 27) { Reset(); return false; }
+            if (vk == 9 || vk == 13 || vk == 27) { if (c.Terminal) session.Reset(); else Reset(); return false; }
             if (Down(17) || Down(18) || Down(91) || Down(92)) { session.Reset(); return false; }
             if (vk == 0x78 && session.Active && !Down(16)) return Emit(session.Toggle(), c);
             if (vk == 8 && !Down(16)) return Emit(session.Backspace(), c);

@@ -150,7 +150,11 @@ namespace XTyping
             Eq(WindowsInput.CanType(false,false,true,false,false,true,false,false),true,"custom writable chat");
             Eq(WindowsInput.CanType(false,false,true,false,false,false,false,false),false,"non editor");
             Eq(WindowsInput.CanType(false,false,false,false,false,false,false,true),true,"explicit custom field");
-            Eq(WindowsInput.CanType(false,true,true,false,true,false,true,false),false,"terminal automatic disabled");
+            Eq(WindowsInput.CanType(false,true,true,false,true,false,true,false),true,"terminal automatic");
+            Eq(WindowsInput.CanType(false,true,false,false,false,false,true,false),true,"terminal without edit control");
+            Eq(WindowsInput.IsChatHost("Zalo","Chrome_WidgetWin_1"),true,"Zalo desktop");
+            Eq(WindowsInput.IsChatHost("chrome","Chrome_WidgetWin_1"),false,"browser excluded");
+            Eq(WindowsInput.IsChatHost("Zalo","Edit"),false,"native field uses normal checks");
             Eq(WindowsInput.CanType(false,true,true,false,true,false,true,true),true,"terminal explicit");
             Eq(WindowsInput.CanType(false,true,true,true,false,false,false,true),false,"readonly");
             foreach (bool direct in new[]{true,false})

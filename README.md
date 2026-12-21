@@ -4,17 +4,18 @@ Bộ gõ Việt – Anh cho Windows 10/11 x64. Chạy ngoại tuyến, có ô so
 
 ## Bắt đầu
 
-1. Giải nén, mở **X-Typing.exe** với quyền người dùng thường. Máy cần .NET Framework 4.8.
+1. Mở **X-Typing.exe** với quyền người dùng thường. Máy cần .NET Framework 4.8.
 2. Đặt bàn phím Windows thành **ENG (US)**. Tạm tắt UniKey, EVKey hoặc bộ gõ khác nếu đang chạy.
 3. Trong **Soạn thảo**, chọn **Tự động Việt / Anh**. Thử gõ `Tooi cos two files` để nhận **Tôi có two files**.
-4. Muốn gõ ở ứng dụng khác, bấm **Bật toàn hệ thống** rồi đặt con trỏ vào ô soạn thảo. Thu nhỏ để giữ ứng dụng ở khay hệ thống. Nhấp đúp biểu tượng X để mở lại, nhấp phải để tắt hoặc thoát. Đóng cửa sổ sẽ thoát hẳn.
+4. X-Typing tự bật gõ toàn hệ thống khi mở. Thu nhỏ để giữ ứng dụng ở khay hệ thống. Nhấp phải biểu tượng X để tắt gõ, thoát hoặc chọn **Khởi động cùng Windows** một lần để tự chạy ở khay khi đăng nhập. Giữ tệp EXE tại vị trí đã chọn.
 
 ### Zalo, Terminal và các ô nhập đặc biệt
 
-Thoát bản cũ từ khay hệ thống trước khi mở bản mới. Bật gõ toàn hệ thống và chọn Unicode.
+Thoát bản cũ từ khay hệ thống trước khi mở bản mới. Chọn Unicode hoặc tự nhận font.
 
 - **Zalo** — nhấp ô tin nhắn và thử `Tooi cos two files`. Nếu chưa có dấu, nhấn **Ctrl+Alt+F8** ngay trong ô rồi gõ lại.
-- **Windows Terminal, PowerShell, CMD** — nhấn **Ctrl+Alt+F8** tại dòng muốn gõ tiếng Việt. Chế độ trực tiếp chỉ dành cho cửa sổ hiện tại. Nhấn lại để tắt. Enter, Tab, Esc hoặc chuyển cửa sổ kết thúc chế độ này. Các phím vẫn có tác dụng trong ứng dụng đích. Kiểm tra lệnh trước khi nhấn Enter.
+- **Windows Terminal, PowerShell, CMD** — gõ trực tiếp, kể cả sau Enter. Kiểm tra lệnh trước khi chạy. Tắt gõ từ khay hệ thống trước khi nhập mật khẩu vì console có thể không đánh dấu trường bí mật.
+- **Ô đặc biệt khác** — Ctrl+Alt+F8 bật gõ trực tiếp đến khi nhấn lại, Enter, Tab, Esc hoặc đổi cửa sổ.
 - **Gõ nhanh** — nhấn **Ctrl+Alt+F7**, soạn Unicode rồi nhấn **Ctrl+Enter** để thay nội dung clipboard và quay lại. Tự dán bằng **Ctrl+V** trong Zalo hoặc **Ctrl+Shift+V** trong Windows Terminal. Esc để hủy.
 - Không dùng chế độ trực tiếp hoặc clipboard cho mật khẩu và khóa bí mật. Terminal có thể không báo đang nhập mật khẩu. Cửa sổ quyền cao hơn hoặc ứng dụng chặn phím mô phỏng có thể không nhận dấu.
 
@@ -32,7 +33,7 @@ Thoát bản cũ từ khay hệ thống trước khi mở bản mới. Bật gõ
 
 **Rê chuột để gợi ý** được bật sẵn trong ô soạn. Dừng khoảng 0,4 giây trên từ, di chuột xuống cột Tiếng Việt hoặc English rồi bấm chọn. Chỉ lần xuất hiện dưới chuột được thay. Ctrl+Z hoàn tác trong ô soạn. Di chuột ra ngoài để đóng. Khi có vùng văn bản đang chọn, bỏ chọn trước.
 
-Muốn dùng bên ngoài, bật cả **Bật toàn hệ thống** và **Cả ứng dụng khác**. Ứng dụng đích phải có tiêu điểm, hỗ trợ Windows UI Automation và cho phép chọn từ. Nếu không xác minh được chính xác vị trí, nội dung hoặc quyền sửa, X-Typing bỏ qua. Một số trình duyệt, vùng vẽ CAD, terminal hoặc cửa sổ chạy quyền cao có thể không hỗ trợ. Dùng ô soạn và sao chép khi cần.
+Muốn dùng bên ngoài, giữ gõ toàn hệ thống và chọn **Cả ứng dụng khác**. Ứng dụng đích phải có tiêu điểm, hỗ trợ Windows UI Automation và cho phép chọn từ. Nếu không xác minh được chính xác vị trí, nội dung hoặc quyền sửa, X-Typing bỏ qua. Một số trình duyệt, vùng vẽ CAD, terminal hoặc cửa sổ chạy quyền cao có thể không hỗ trợ. Dùng ô soạn và sao chép khi cần.
 
 ## Từ có nhiều cách hiểu
 
@@ -58,7 +59,7 @@ Trong **Chuyển mã**, dán văn bản, kiểm tra nguồn được nhận di�
 
 ## Quyền riêng tư
 
-Không lưu lịch sử gõ, không huấn luyện từ nội dung, không gửi văn bản qua mạng. Chỉ cài móc bàn phím và chuột trong phiên khi bật gõ toàn hệ thống. Chỉ xử lý trường soạn có hỗ trợ và không được Windows đánh dấu là mật khẩu. Nhận diện phụ thuộc ứng dụng đích. Tắt gõ toàn hệ thống trước khi nhập dữ liệu nhạy cảm. Tùy chọn gợi ý bên ngoài đọc từ ngắn dưới chuột sau khi dừng. Không tự khởi động cùng máy.
+Không lưu lịch sử gõ, không huấn luyện từ nội dung, không gửi văn bản qua mạng. Chỉ cài móc bàn phím và chuột trong phiên khi bật gõ toàn hệ thống. Bỏ qua ô được Windows đánh dấu là mật khẩu. Terminal và cửa sổ Zalo có thể nhận phím khi không xác định được loại ô. Nhận diện phụ thuộc ứng dụng đích. Tắt gõ toàn hệ thống trước khi nhập dữ liệu nhạy cảm. Tùy chọn gợi ý bên ngoài đọc từ ngắn dưới chuột sau khi dừng. Khởi động cùng Windows là tùy chọn.
 
 ## Dựng và kiểm tra
 
