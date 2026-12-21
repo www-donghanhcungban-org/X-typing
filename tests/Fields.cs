@@ -67,6 +67,19 @@ namespace XTyping
     {
         static void FieldRules()
         {
+            var range = Tuple.Create(1,1);
+            string sample = "a";
+            bool Select(int a,int b) { range = Tuple.Create(a,b); return true; }
+            Eq(WindowsInput.ReplaceSuffix(1,() => range,Select,() => false),false,"replacement failed");
+            Eq(range,Tuple.Create(1,1),"failed replacement restores caret");
+            Eq(WindowsInput.ReplaceSuffix(2,() => range,Select,() => true),false,"insufficient text");
+            Eq(WindowsInput.ReplaceSuffix(1,() => Tuple.Create(0,1),Select,() => true),false,"existing selection");
+            Eq(WindowsInput.ReplaceSuffix(1,() => range,Select,() =>
+            {
+                sample = sample.Remove(range.Item1,range.Item2-range.Item1).Insert(range.Item1,"á");
+                return true;
+            }),true,"replace one suffix");
+            Eq(sample,"á","complete replacement");
             var language = new Bilingual { Mode = Mode.Literal };
             using (var input = new WindowsInput(language))
             {
@@ -127,6 +140,7 @@ namespace XTyping
         static int BrowserFields()
         {
             var seen = new System.Collections.Generic.HashSet<string>();
+            var confirmed = new System.Collections.Generic.HashSet<string>();
             using (var adapter = new WindowsInput(new Bilingual()))
             {
                 var timer = System.Diagnostics.Stopwatch.StartNew();
@@ -145,7 +159,6 @@ namespace XTyping
                         if (AutomationElement.FocusedElement?.Current.Name != name) continue;
                         Console.WriteLine("{0} {1} recognized={2}",name,element.Current.ControlType.ProgrammaticName,actual);
                         Eq(actual,allowed,name);
-                        seen.Add(name);
                         if (allowed && actual)
                         {
                             bool sent = adapter.ProbeOutput(form,name).GetAwaiter().GetResult();
@@ -154,12 +167,15 @@ namespace XTyping
                                 AutomationElement.FocusedElement?.Current.Name == "XT verified";
                             Eq(verified,true,name + " Telex output");
                             Console.WriteLine("Telex verified={0}",verified);
+                            if (verified) confirmed.Add(name);
                         }
+                        seen.Add(name);
                     }
                     catch (ElementNotAvailableException) { }
                 }
             }
             Eq(seen.Count,9,"browser fixture coverage");
+            Eq(confirmed.Count,5,"five confirmed text outputs");
             return failures == 0 ? 0 : 1;
         }
 

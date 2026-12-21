@@ -407,29 +407,67 @@ namespace XTyping
         static extern IntPtr SendMessageTimeout(IntPtr window,uint msg,IntPtr key,IntPtr flags,
             uint options,uint timeout,out IntPtr result);
 
-        // Win11 Notepad handles deletion on key-down, but inserts text on WM_CHAR.
-        // Bound total wait to avoid stalling the low-level keyboard hook.
+        [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW",SetLastError=true)]
+        static extern IntPtr ReadSelection(IntPtr window,uint msg,out int start,out int end,
+            uint options,uint timeout,out IntPtr result);
+        [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW",CharSet=CharSet.Unicode,SetLastError=true)]
+        static extern IntPtr ReplaceSelection(IntPtr window,uint msg,IntPtr undo,string text,
+            uint options,uint timeout,out IntPtr result);
+
         internal static bool OrderedNotepad(string windowClass,string focusClass) =>
             windowClass == "Notepad" && focusClass == "RichEditD2DPT";
 
+        // Select the suffix before replacing it in one undoable edit. Do not delete
+        // any text if focus changes or the selection cannot be confirmed.
+        internal static bool ReplaceSuffix(int remove,Func<Tuple<int,int>> read,
+            Func<int,int,bool> select,Func<bool> replace)
+        {
+            if (remove == 0) return replace();
+            var old = read();
+            if (old == null || old.Item1 != old.Item2 || old.Item1 < remove) return false;
+            int end = old.Item1, start = end - remove;
+            if (!select(start,end)) return false;
+            var selected = read();
+            if (selected == null || selected.Item1 != start || selected.Item2 != end) return false;
+            if (replace()) return true;
+            // A timeout does not establish whether the target processed the edit.
+            // Collapse only a selection that is still exactly the one we made.
+            var remaining = read();
+            if (remaining != null && remaining.Equals(selected)) select(end,end);
+            return false;
+        }
+
         bool EmitNotepad(Edit edit,Field c)
         {
-            int count = 0;
+            const uint flags = 0x23, timeout = 25;
             var timer = Stopwatch.StartNew();
-            foreach (char ch in new string('\b',edit.Remove) + edit.Insert)
+            bool Ready() => timer.ElapsedMilliseconds < 85 && GetForegroundWindow() == c.Window &&
+                c.Epoch == Volatile.Read(ref epoch) && Focus(GetWindowThreadProcessId(c.Window,out _)) == c.Focus &&
+                !ProtectedEdit(c.Focus);
+            Tuple<int,int> Read()
             {
-                if (GetForegroundWindow() != c.Window || c.Epoch != Volatile.Read(ref epoch) ||
-                    Focus(GetWindowThreadProcessId(c.Window,out _)) != c.Focus || ProtectedEdit(c.Focus) ||
-                    timer.ElapsedMilliseconds > 65 ||
-                    SendMessageTimeout(c.Focus,ch == 8 ? 0x100u : 0x102u,new IntPtr(ch),
-                        new IntPtr(ch == 8 ? 0x000E0001 : 1),0x23,35,out _) == IntPtr.Zero)
-                {
-                    Reset();
-                    return count != 0;
-                }
-                count++;
+                if (!Ready() || ReadSelection(c.Focus,0xB0,out int start,out int end,flags,timeout,out _) == IntPtr.Zero)
+                    return null;
+                return Tuple.Create(start,end);
             }
-            return true;
+            bool attempted = false;
+            bool Select(int start,int end)
+            {
+                if (!Ready()) return false;
+                // After a timeout, forwarding the original key might overwrite the selection.
+                attempted = true;
+                return SendMessageTimeout(c.Focus,0xB1,new IntPtr(start),new IntPtr(end),
+                    flags,timeout,out _) != IntPtr.Zero;
+            }
+            bool Replace()
+            {
+                if (!Ready()) return false;
+                attempted = true;
+                return ReplaceSelection(c.Focus,0xC2,new IntPtr(1),edit.Insert,flags,timeout,out _) != IntPtr.Zero;
+            }
+            if (ReplaceSuffix(edit.Remove,Read,Select,Replace)) return true;
+            Reset();
+            return attempted;
         }
         bool Emit(Edit edit, Field c)
         {
