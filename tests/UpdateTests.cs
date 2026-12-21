@@ -13,6 +13,7 @@ namespace XTyping
                 {""name"":""X-Typing.exe"",""size"":3,""state"":""uploaded"",""digest"":""" + hash +
                 @""",""browser_download_url"":""" + Updates.Downloads + @"v1.10.0/X-Typing.exe""}]}";
             var p = Updates.Parse(json,current);
+            test(Updates.Parse(json.Replace("v1.10.0","v1.3.0"),new Version("1.2.99.0")) != null,"RC accepts stable release");
             test(p.Version == new Version("1.10.0.0"),"numeric OTA comparison");
             test(Updates.Parse(json,p.Version) == null,"skip same");
             test(Updates.Parse(json,new Version(2,0)) == null,"no downgrade");

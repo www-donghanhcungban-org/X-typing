@@ -42,3 +42,24 @@ Trước khi phát hành rộng, thử thủ công trên từng phiên bản ứ
 - [VietUnicode, bảng đối chiếu các mã tiếng Việt](https://vietunicode.sourceforge.net/charset/)
 - [Microsoft, LowLevelKeyboardProc](https://learn.microsoft.com/windows/win32/winmsg/lowlevelkeyboardproc) và [SendInput](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput)
 - [Microsoft, thuộc tính văn bản](https://learn.microsoft.com/dotnet/framework/ui-automation/obtain-text-attributes-using-ui-automation) và [phạm vi từ](https://learn.microsoft.com/windows/win32/winauto/uiauto-usingtextrangeobjects)
+
+## Kiểm thử từ vựng ngày 21/12/2026
+
+Dùng [Viet74K](https://github.com/duyet/vietnamese-wordlist) để thử gõ Telex. Chạy từ thư mục dự án bằng PowerShell.
+
+```powershell
+pwsh -File build.ps1
+Invoke-WebRequest https://raw.githubusercontent.com/duyet/vietnamese-wordlist/master/Viet74K.txt -OutFile dist/Viet74K.txt
+dist/Tests.exe Corpus dist/Viet74K.txt
+```
+
+SHA-256 của tệp đã thử là B83D49308336F12CA46D06287D8DB6E2CDC7A725D9A9DAC56930051775FAFB90. Phép thử tách 73.901 dòng thành 9.065 chuỗi chữ khác nhau, chuyển chữ thường, tạo phím Telex rồi so với kết quả ghép ở cả hai kiểu đặt dấu. Có 553 chuỗi khác nguồn, trong đó 11 chuỗi qua bộ lọc cấu trúc âm tiết Telex.Valid. Báo cáo dist/unmatched.tsv lần lượt ghi chữ nguồn, phím gõ, kết quả mặc định và nhãn valid nếu qua bộ lọc. Lệnh Corpus chỉ xuất báo cáo. Đây không phải kiểm định chính tả toàn bộ tiếng Việt.
+
+## Kiểm tra ô nhập ngày 21/12/2026
+
+D-005 mở rộng UI Automation cho vùng soạn có TextPattern xác nhận được phép sửa, kiểm tra trạng thái chỉ đọc và phân biệt các ô dùng chung HWND bằng RuntimeId. Khi nhấp chuột hoặc chuyển ô bằng Tab, bộ gõ yêu cầu nhận diện lại mà không đợi hết chu kỳ 65 ms. Nếu mất tiêu điểm trong lúc kiểm tra, phím có thể đi thẳng đến ứng dụng mà chưa được ghép dấu.
+
+- Windows Forms đạt 29 kiểm tra trên 9 loại điều khiển. TextBox, nhiều dòng, RichTextBox và ComboBox có ô nhập nhận đúng “tiếng việt”. Danh sách chỉ chọn, mật khẩu, hai ô chỉ đọc và nút không nhận xử lý.
+- Chrome và Edge mỗi trình duyệt đạt 9/9 trường hợp. Văn bản, tìm kiếm, textarea, contenteditable có và không có role textbox nhận đúng “tiếng việt”. Password, readonly, select và button bị loại.
+- Chạy lại trên máy Windows tương tác bằng `pwsh -File build.ps1`, rồi `dist/Tests.exe LiveFields` và giữ cửa sổ thử ở trước. Xem dist/fields.log. Với trình duyệt, chạy `dist/Tests.exe BrowserFields` rồi mở ngay tests/fields.html ở cửa sổ riêng và giữ tiêu điểm trong trang. Chỉ chạy trên trang thử cục bộ. Các phép thử gọi trực tiếp bộ xử lý từng phím tieengs vieetj và gửi kết quả qua SendInput. Không kiểm tra đường đi từ bàn phím vật lý tới hook.
+- Chưa xác nhận Word, Excel, Zalo, AutoCAD, Revit, Remote Desktop, Terminal và các ứng dụng chạy quyền cao bằng bộ thử này. Không dùng gõ trực tiếp trên trường bí mật.

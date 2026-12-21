@@ -21,6 +21,16 @@ namespace XTyping
             ScrollBars = RichTextBoxScrollBars.Vertical;
             ShortcutsEnabled = true;
         }
+        public Func<bool> LocalToggle;
+        // Consume Ctrl+Space before Windows translates it into a character.
+        public override bool PreProcessMessage(ref Message msg)
+        {
+            if (msg.Msg == 0x100 && msg.WParam.ToInt32() == (int)Keys.Space && ModifierKeys == Keys.Control)
+            {
+                if ((msg.LParam.ToInt64() & (1L << 30)) != 0 || LocalToggle?.Invoke() == true) return true;
+            }
+            return base.PreProcessMessage(ref msg);
+        }
         public void Forget()
         {
             expectedCaret = -1;

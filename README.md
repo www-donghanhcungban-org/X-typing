@@ -6,14 +6,15 @@ Bộ gõ Việt – Anh cho Windows 10/11 x64. Gõ ngoại tuyến, có ô soạ
 
 1. Mở **X-Typing.exe** với quyền người dùng thường. Máy cần .NET Framework 4.8.
 2. Đặt bàn phím Windows thành **ENG (US)**. Tạm tắt UniKey, EVKey hoặc bộ gõ khác nếu đang chạy.
-3. Trong **Soạn thảo**, chọn **Tự động Việt / Anh**. Thử gõ `Tooi cos two files` để nhận **Tôi có two files**.
-4. X-Typing tự bật gõ toàn hệ thống khi mở. Thu nhỏ để giữ ứng dụng ở khay hệ thống. Nhấp phải biểu tượng X để tắt gõ, thoát hoặc chọn **Khởi động cùng Windows** một lần để tự chạy ở khay khi đăng nhập. Giữ tệp EXE tại vị trí đã chọn.
+3. Lần đầu dùng **V • Việt (Telex)**. X-Typing lưu ngay chế độ V/E khi đổi bằng Ctrl+Space, menu khay hoặc ô Chế độ và khôi phục khi mở lại hoặc đăng nhập Windows. Gõ `Tieengs Vieetj` để nhận **Tiếng Việt**. Nhấn **Ctrl+Space** để chuyển sang **E • Anh**, nhấn lần nữa để về Việt.
+4. X-Typing tự bật gõ toàn hệ thống khi mở. Bấm **X** hoặc **Alt+F4** để ẩn cửa sổ. Bộ gõ và Ctrl+Space vẫn hoạt động nếu đang bật gõ toàn hệ thống. Nhấp đúp biểu tượng V/E (X khi tắt gõ ngoài) ở khay hệ thống để mở lại.
+5. Nhấp phải biểu tượng khay và chọn **Thoát hoàn toàn** để tắt ứng dụng. Bỏ chọn **Chạy nền khi đóng cửa sổ** nếu muốn nút X tắt hẳn ứng dụng. Tùy chọn được lưu cho lần mở sau. Chọn **Khởi động cùng Windows** để tự chạy ở khay khi đăng nhập. Windows dùng tham số `--tray` để bật bộ gõ ngay trong nền mà không hiện cửa sổ. Giữ tệp EXE tại vị trí đã chọn.
 
 ### Cập nhật OTA từ bản 1.2.0
 
 Bản 1.1.0 trở về trước cần thay EXE thủ công một lần. Đặt ứng dụng trong thư mục cá nhân có quyền ghi. Khi mở và mỗi 12 giờ, X-Typing kiểm tra bản ổn định trên GitHub Releases, tải bản mới hơn và thay EXE. Bản đang chạy tiếp tục gõ cho đến khi bạn thoát. Mở lại để dùng phiên bản mới.
 
-- Nhấp phải biểu tượng X để bỏ chọn **Tự động cập nhật** hoặc chọn **Kiểm tra cập nhật…** để kiểm tra và cài ngay nếu có bản mới. Khi mất mạng, bộ gõ vẫn hoạt động. Không chạy cập nhật với quyền quản trị.
+- Nhấp phải biểu tượng V/E (X khi tắt gõ ngoài) để bỏ chọn **Tự động cập nhật** hoặc chọn **Kiểm tra cập nhật…** để kiểm tra và cài ngay nếu có bản mới. Khi mất mạng, bộ gõ vẫn hoạt động. Không chạy cập nhật với quyền quản trị.
 - OTA gửi yêu cầu HTTPS tới GitHub kèm phiên bản ứng dụng, không gửi nội dung gõ hay từ điển. Bản tải được kiểm tra theo URL, kích thước, SHA-256 do GitHub cung cấp, tên và phiên bản .NET. Cơ chế này dựa vào quyền phát hành của kho GitHub. EXE chưa có chữ ký số độc lập.
 - Để khôi phục, thoát ứng dụng, đổi tên EXE mới rồi đổi tên `X-Typing.exe.ota.bak` về `X-Typing.exe`. Nếu cần giữ bản cũ, tắt cập nhật trước khi khôi phục hoặc tạo tệp trống `%LOCALAPPDATA%\X-Typing\ota.disabled`.
 
@@ -35,6 +36,7 @@ Thoát bản cũ từ khay hệ thống trước khi mở bản mới. Chọn Un
 | `nguyeenx`, `luyeenj` | nguyễn, luyện |
 | `aa aw ee oo ow uw dd` | â ă ê ô ơ ư đ |
 | `s f r x j`, `z` | Sắc, huyền, hỏi, ngã, nặng, bỏ thanh |
+| Ctrl+Space | Chuyển Việt / Anh. Khi tắt gõ toàn hệ thống, chỉ dùng trong ô soạn thảo của X-Typing. |
 | F9 khi đang gõ một từ | Đổi giữa phím gốc và cách hiểu Telex |
 | Backspace | Lùi một phím trong từ đang ghép |
 | Dán `tưo` rồi bấm **Sửa đoạn đã dán** | two |
@@ -49,7 +51,7 @@ Bộ gõ xét phím gốc, quy tắc âm tiết và danh sách từ dễ nhầm.
 
 - **Từ điển riêng** nhận một từ mỗi dòng để giữ nguyên, hoặc quy tắc như `as=á`. Nút Lưu ghi vào `%LOCALAPPDATA%\X-Typing\words.txt`.
 - Cũng trong **Từ điển riêng**, có thể bật gợi ý bổ sung từ dịch vụ chính tả của Windows. Mặc định tắt. Nếu bật, chỉ từ dưới chuột được chuyển cho nhà cung cấp chính tả đã cài. Kết quả phụ thuộc gói ngôn ngữ Việt và Anh trên máy. Danh sách tích hợp vẫn dùng được khi dịch vụ thiếu hoặc trả lời chậm.
-- **Ưu tiên Telex** ghép cả chuỗi chưa đúng chính tả. **Giữ nguyên phím** dùng khi nhập mã, địa chỉ, mật khẩu và các chuỗi cần giữ chính xác.
+- **Việt** ghép dấu Telex kể cả khi từ trùng tiếng Anh. Gõ `xooong` → xoong, `khuawngs` → khuắng. **Anh** giữ nguyên phím. Nhấp phải biểu tượng khay để đổi chế độ nếu Ctrl+Space đang bận hoặc bật **Tự động nhận tiếng Anh khi gõ Việt** để gõ xen kẽ như trước.
 - **Sửa đoạn đã dán** áp dụng cho vùng chọn hoặc cả ô nếu chưa chọn. Công cụ giữ các URL, email và tên có chữ số thông dụng. Với tài liệu kỹ thuật, nên chọn đoạn cần sửa trước.
 
 ## Font và bảng mã

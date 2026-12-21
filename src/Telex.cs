@@ -21,7 +21,7 @@ namespace XTyping
             "a ai ao au ay âu ây e eo ê êu i ia iu o oa oai oao oay oe oeo oi ô ôi ơ ơi " +
             "u ua uây uê ui uôi uơ uy uya uyu ư ưa ưi ưu ươi ươu y yêu iêu uêu");
         static readonly HashSet<string> Closed = Words(
-            "a ă â e ê i iê o oa oă oe oo ô ơ u uâ uê uô uy uyê ư ươ yê");
+            "a ă â e ê i iê o oa oă oe oo ô ôô ơ u uă uâ uê uô uy uyê ư ươ yê");
         static readonly HashSet<string> Palatal = Words("a ê i oa uê uy");
         static readonly HashSet<string> Modern = Words("oa oe uy");
 
@@ -121,7 +121,7 @@ namespace XTyping
             {
                 // Both uow and uwow give ươ, including delayed w after final consonants.
                 if (v == 'ơ' && Low(b[i - 1]) == 'ư') return true;
-                b[i - 1] = Like('ư', b[i - 1]);
+                if (i + 1 < b.Length || v == 'ơ') b[i - 1] = Like('ư', b[i - 1]);
                 b[i] = Like('ơ', b[i]);
                 return true;
             }
@@ -184,11 +184,34 @@ namespace XTyping
                     if (!Horn(b)) b.Append(Like('ư', key));
                     continue;
                 }
+                // A third o escapes the circumflex in boóc, xoong, voọc.
+                if (k == 'o' && b.Length >= 2 && Low(b[b.Length - 1]) == 'o' && Low(b[b.Length - 2]) == 'o')
+                {
+                    b[b.Length - 2] = Like('ô', b[b.Length - 2]);
+                    b[b.Length - 1] = Like('ô', b[b.Length - 1]);
+                    continue;
+                }
+                if (k == 'o' && b.Length > 0 && Low(b[b.Length - 1]) == 'ô')
+                {
+                    b[b.Length - 1] = Like('o', b[b.Length - 1]);
+                    b.Append(key);
+                    continue;
+                }
                 if (Circumflex(b, k)) continue;
                 b.Append(key);
             }
             string bare = b.ToString().ToLowerInvariant();
-            if (bare == "thươ" && tone == 3) b[2] = Like('u', b[2]);
+            // Open uơ (huơ, thuở) contrasts with closed ươ (hương, thường).
+            int pair = bare.IndexOf("uơ", StringComparison.Ordinal);
+            if (pair >= 0 && pair + 2 < bare.Length && !(pair == 1 && bare[0] == 'q'))
+                b[pair] = Like('ư', b[pair]);
+            // Closed uă (khuắng) contrasts with open ưa (chưa).
+            if (bare.EndsWith("ưang", StringComparison.Ordinal) || bare.EndsWith("ưan", StringComparison.Ordinal))
+            {
+                int i = bare.LastIndexOf('ư');
+                b[i] = Like('u', b[i]);
+                b[i + 1] = Like('ă', b[i + 1]);
+            }
             if (tone > 0)
             {
                 int at = TonePosition(b.ToString().ToLowerInvariant(), modern);

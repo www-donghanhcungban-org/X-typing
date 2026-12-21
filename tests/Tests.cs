@@ -6,7 +6,7 @@ using System.Linq;
 
 namespace XTyping
 {
-    static class Tests
+    static partial class Tests
     {
         static int count, failures;
         static void Eq(object actual, object expected, string label)
@@ -22,6 +22,7 @@ namespace XTyping
             chaof=chào oof=ồ xin=xin banj=bạn nguwowif=người nguowif=người nguoifw=người
             tieengs=tiếng tieesng=tiếng tiseeng=tiếng tienges=tiếng vieetj=việt Vieetj=Việt
             dduwowngf=đường duongwwfd=đường dduowngf=đường ddawng=đăng ddawtj=đặt
+            coooongs=côống booocs=boóc vooocj=voọc xooong=xoong huow=huơ khuawngs=khuắng khuwaf=khừa
             gif=gì gias=giá giux=giũ giex=giẽ gieengs=giếng giuwx=giữ
             quas=quá quans=quán quocso=quốc quyeets=quyết quyeenf=quyền
             hoaf=hòa hoangf=hoàng thuys=thúy thuowr=thuở duwowis=dưới huowng=hương
@@ -179,11 +180,62 @@ namespace XTyping
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            string testKey = @"Software\XTypingTest-" + Guid.NewGuid().ToString("N");
+            var registry = Microsoft.Win32.Registry.CurrentUser;
+            try
+            {
+                using (var first = new MainWindow(true,false,testKey))
+                {
+                    Eq(first.Pad.Feed('a'),true,"first run defaults to V");
+                    first.ToggleLanguage();
+                    using (var saved = registry.OpenSubKey(testKey))
+                        Eq(saved.GetValue("Language"),"E","save E immediately");
+                }
+                using (var restored = new MainWindow(true,true,testKey))
+                {
+                    Eq(restored.Pad.Feed('a'),false,"restore E before hidden startup");
+                    restored.ToggleLanguage();
+                }
+                using (var saved = registry.OpenSubKey(testKey,true))
+                {
+                    Eq(saved.GetValue("Language"),"V","save V immediately");
+                    using (var reopened = new MainWindow(true,false,testKey))
+                        Eq(reopened.Pad.Feed('a'),true,"restore V on normal startup");
+                    saved.SetValue("Language","invalid");
+                }
+                using (var invalid = new MainWindow(true,false,testKey))
+                    Eq(invalid.Pad.Feed('a'),true,"unknown mode defaults to V");
+            }
+            finally { registry.DeleteSubKey(testKey,false); }
+            using (var hidden = new MainWindow(testing:true,startHidden:true))
+            {
+                int starts = 0, visible = 0;
+                hidden.VisibleChanged += (s,e) => { if (hidden.Visible) visible++; };
+                hidden.Started += () =>
+                {
+                    starts++;
+                    Eq(visible,0,"tray startup never shows main window");
+                    Eq(hidden.IsHandleCreated,true,"hidden window ready for hotkeys");
+                    hidden.RestoreWindow();
+                    Eq(hidden.Visible,true,"first restore from hidden startup");
+                    hidden.BeginInvoke(new Action(hidden.ExitCompletely));
+                };
+                Application.Run(hidden);
+                Eq(starts,1,"restore does not start services twice");
+            }
             using (var ui = new MainWindow(true))
             {
                 ui.ShowInTaskbar = false;
                 ui.Opacity = 0;
                 ui.Show();
+                Eq(ui.Pad.Feed('a'),true,"default Vietnamese");
+                Eq(ui.Pad.LocalToggle(),true,"local Ctrl+Space handler");
+                Eq(ui.Pad.Feed('s'),false,"English passthrough");
+                Eq(ui.Pad.LocalToggle(),true,"local Ctrl+Space handler");
+                ui.Pad.Feed('s');
+                Eq(ui.Pad.Text,"as","switch resets composition");
+                ui.Pad.Clear();
+                ui.SetAutomatic(true);
                 ui.ShowQuickEntry();
                 var quick = Application.OpenForms.Cast<Form>().Single(f => f.Text.Contains("Gõ nhanh"));
                 var input = quick.Controls.OfType<Panel>().SelectMany(card => card.Controls.OfType<Editor>()).Single();
@@ -235,12 +287,35 @@ namespace XTyping
                         bmp.Save("dist/screen" + p + ".png",System.Drawing.Imaging.ImageFormat.Png);
                     }
                 }
+                string retained = box.Text;
+                ui.Close();
+                Eq(ui.Visible,false,"hide on close");
+                Eq(ui.IsDisposed,false,"background remains alive");
+                ui.RestoreWindow();
+                Eq(ui.Visible,true,"restore from tray");
+                Eq(box.Text,retained,"preserve draft");
+                ui.ExitCompletely();
+                Eq(ui.IsDisposed,true,"explicit exit disposes window");
             }
         }
         [STAThread]
         public static int Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
+            if (args.Length == 2 && args[0] == "Corpus") { Corpus(args[1]); return 0; }
+            Eq(MainWindow.ShouldHide(CloseReason.WindowsShutDown,true,false),false,"allow Windows shutdown");
+            Eq(MainWindow.ShouldHide(CloseReason.ApplicationExitCall,true,false),false,"allow application exit");
+            Eq(MainWindow.ShouldHide(CloseReason.UserClosing,false,false),false,"background disabled");
+            if (args.Length == 1 && args[0] == "BrowserFields") return BrowserFields();
+            if (args.Length == 1 && args[0] == "LiveFields")
+            {
+                using (var log = new System.IO.StreamWriter("dist/fields.log",false) { AutoFlush = true })
+                {
+                    Console.SetOut(log);
+                    return LiveFields();
+                }
+            }
+            FieldRules();
             Engine();
             Encodings();
             Suggestions();
