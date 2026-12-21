@@ -236,6 +236,7 @@ namespace XTyping
             Encodings();
             Suggestions();
             Compatibility();
+            UpdateTests.Run((value,label) => Eq(value,true,label));
             if (args.Length > 0 && (args[0] == "All" || args[0] == "UI")) Interface();
             Console.WriteLine($"{count - failures}/{count} passed");
             return failures == 0 ? 0 : 1;

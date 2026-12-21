@@ -8,7 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("X-Typing")]
-[assembly:System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.2.0.0")]
 namespace XTyping
 {
     internal static class Program
@@ -158,7 +158,7 @@ namespace XTyping
             power = ActionAt(side,"Bật toàn hệ thống",18,403,172,ToggleSystem,true);
             status = TextAt(side,"Chỉ gõ trong X-Typing",21,447,171,64,9.5f,Color.White);
             TextAt(side,"Ctrl+Alt+F8  Gõ trực tiếp\nCtrl+Alt+F7  Gõ nhanh",21,290,181,65,9.5f,Color.White);
-            TextAt(side,"1.1    •    Ngoại tuyến",21,557,169,32,9,Color.FromArgb(180,203,215));
+            TextAt(side,"1.2    •    Gõ ngoại tuyến",21,557,169,32,9,Color.FromArgb(180,203,215));
             notice = TextAt(this,"",242,567,660,40,9.5f,Accent,true);
             BuildPad(pages[0]);
             BuildConversion(pages[1]);
@@ -222,6 +222,7 @@ namespace XTyping
                 catch (Exception ex) { MessageBox.Show(ex.Message,"X-Typing"); }
             };
             menu.Items.Add(login);
+            AddUpdates(menu);
             menu.Items.Add("Thoát", null, (s,e) => Close());
             tray = new NotifyIcon { Icon = Icon, Text = "X-Typing", ContextMenuStrip = menu, Visible = true };
             tray.DoubleClick += (s,e) => RestoreWindow();
