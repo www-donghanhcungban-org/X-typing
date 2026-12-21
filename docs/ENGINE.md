@@ -12,7 +12,7 @@ Ngày đối chiếu 20/12/2026.
 
 ## Tích hợp Windows
 
-Ứng dụng WinForms dùng phiên ghép từ riêng cho ô nội bộ và ô ngoài. Chỉ bật móc gõ ngoài theo yêu cầu trong từng phiên. Dùng UI Automation trên luồng khác để kiểm tra loại ô và tên font, tránh gọi nhà cung cấp giao diện trong hàm nhận phím. Bỏ qua phím tổng hợp, ô chỉ đọc, trường mật khẩu và giao diện không xác nhận được trong chế độ tự động. Ctrl+Alt+F8 cho phép chọn thủ công một cửa sổ đặc biệt, kể cả console có vùng xuất chỉ đọc. Không dùng cho lời nhắc bí mật. Thời gian chờ xác định ô đích sau thao tác đổi cửa sổ có thể khiến những phím đầu giữ nguyên. Bộ gõ ngoài hoạt động với phím A–Z có ánh xạ Latin tương ứng. Cửa sổ có quyền cao hơn hoặc tự vẽ có thể không nhận đầu vào.
+Ứng dụng WinForms dùng phiên ghép từ riêng cho ô nội bộ và ô ngoài. Tự bật gõ ngoài khi mở ứng dụng, có thể tắt ở khay hệ thống. Dùng UI Automation trên luồng khác để kiểm tra loại ô và tên font, tránh gọi nhà cung cấp giao diện trong hàm nhận phím. Bỏ qua phím tổng hợp, ô chỉ đọc, trường mật khẩu và giao diện không xác nhận được trong chế độ tự động. Windows Terminal, console và cửa sổ Chromium của Zalo tự nhận phím kể cả khi không thấy ô Edit. Ctrl+Alt+F8 dành cho cửa sổ đặc biệt khác. Không dùng cho lời nhắc bí mật. Thời gian chờ xác định ô đích sau thao tác đổi cửa sổ có thể khiến những phím đầu giữ nguyên. Bộ gõ ngoài hoạt động với phím A–Z có ánh xạ Latin tương ứng. Cửa sổ có quyền cao hơn hoặc tự vẽ có thể không nhận đầu vào.
 
 Gợi ý bên ngoài yêu cầu bật thêm tùy chọn trong giao diện. Khi chọn, kiểm tra lại cửa sổ, trường, vị trí, nguyên văn và vùng vừa chọn. Không đọc toàn tài liệu và không dùng clipboard để thay từ. Tính năng phụ thuộc độ chính xác của UI Automation từng ứng dụng.
 
@@ -30,8 +30,8 @@ Trước khi phát hành rộng, thử thủ công trên từng phiên bản ứ
 | Word dùng .VnTime rồi VNI-Times | So sánh với bảng mã thủ công, kiểm tra tên font do Windows báo |
 | Thử trường mật khẩu giả và ô chỉ đọc | Không xuất gợi ý hoặc ghép phím |
 | Nhập nhanh, bấm Ctrl+Z, Alt+Tab, đổi ô và bấm chuột giữa dòng | Không sửa nhầm từ đứng trước |
-| Zalo, thử ô chat tự động và Ctrl+Alt+F8 | `Tooi` thành Tôi, không tự gửi |
-| Windows Terminal, Ctrl+Alt+F8 rồi gõ `Tooi` | Tôi, nhấn lại tổ hợp để kết thúc trước khi xóa dòng thử |
+| Zalo, gõ ngay trong ô chat | `Tooi` thành Tôi, không tự gửi |
+| Windows Terminal, gõ `Tooi` trên hai dòng, dùng Ctrl+C để bỏ dòng thử | Tôi, không cần bật lại |
 | Ctrl+Alt+F7, soạn rồi Ctrl+Enter | Sao chép Unicode, không tự dán hay chạy lệnh |
 | Tắt toàn hệ thống hoặc thoát | Trả phím cho ứng dụng đang dùng |
 
