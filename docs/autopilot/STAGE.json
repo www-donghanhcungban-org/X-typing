@@ -2,8 +2,17 @@
   "schema": 1,
   "cycle": "C-001",
   "stage": 1,
-  "status": "active",
-  "submitted": null,
+  "status": "awaiting_approval",
+  "submitted": {
+    "sha": "a6c0d6261797df0eab623696a8f03ae7974fccdb",
+    "at": "2026-12-21T13:16:39+00:00",
+    "evidence": "python3 build.py All 1330/1330. RC1 SHA-256 verified. See docs/INPUT-RC1.md.",
+    "session": "",
+    "verified": "không có `.autopilot/state.json` ở cây này — không có kiểm lại cuối",
+    "preview": "",
+    "tree": "fb904816e89a5376bcfab97226df310162f57b37adda88f359a7d59c73a9ba3d",
+    "smoke": "không có — xt.yaml chưa khai `preview_smoke` (hoặc lệnh no-op)"
+  },
   "history": [
     {
       "event": "init",
@@ -11,6 +20,14 @@
       "stage": 1,
       "at": "2026-11-20T06:22:01+00:00",
       "session": "511e94db-5756-5809-854f-b8bad5ed6e83"
+    },
+    {
+      "event": "submit",
+      "cycle": "C-001",
+      "stage": 1,
+      "at": "2026-12-21T13:16:39+00:00",
+      "sha": "a6c0d6261797df0eab623696a8f03ae7974fccdb",
+      "evidence": "python3 build.py All 1330/1330. RC1 SHA-256 verified. See docs/INPUT-RC1.md."
     }
   ]
 }
