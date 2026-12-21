@@ -1,0 +1,35 @@
+name: Publish X-Typing v1.0.0
+on:
+  push:
+    branches: [release/windows-v1.0.0]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify the tested Windows artifact and publish the executable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = $env:GITHUB_REPOSITORY
+          $source = 'a9a91a3311f91f79c79093172d64d4ae57246a2e'
+          $run = gh api "repos/$repo/actions/runs/50644856178" | ConvertFrom-Json
+          if ($run.conclusion -ne 'success' -or $run.head_sha -ne $source) { throw 'Unexpected build' }
+          $headers = @{Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json'}
+          Invoke-WebRequest -Uri "https://api.github.com/repos/$repo/actions/artifacts/17373851241/zip" -Headers $headers -OutFile build.zip
+          if ((Get-FileHash build.zip).Hash -ne '98b6a36e95f543d78c41931b3260d2dc88b23a40f8e24a8576f5c680a60e474c') { throw 'Unexpected artifact digest' }
+          Expand-Archive build.zip -DestinationPath build
+          $items = @(Get-ChildItem build -Recurse -File -Filter X-Typing.exe)
+          if ($items.Count -ne 1) { throw 'Expected one executable' }
+          Copy-Item -LiteralPath $items[0].FullName -Destination X-Typing.exe
+          $hash = (Get-FileHash X-Typing.exe).Hash.ToLowerInvariant()
+          "$hash  X-Typing.exe" | Set-Content SHA256.txt -Encoding ascii
+          Write-Host "SHA256 $hash"
+          $notes = 'Bộ gõ Telex Việt – Anh trên Windows 10/11 x64. Tải X-Typing.exe và mở trực tiếp. Yêu cầu .NET Framework 4.8. Chọn bàn phím ENG (US) và tắt bộ gõ khác. Rê chuột để xem gợi ý. Tệp chưa ký số. Xem hướng dẫn trong README của dự án.'
+          gh release create v1.0.0 X-Typing.exe SHA256.txt --repo $repo --target $source --title 'X-Typing 1.0.0 cho Windows' --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
