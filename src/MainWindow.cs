@@ -8,7 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("X-Typing")]
-[assembly:System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.2.1.0")]
 namespace XTyping
 {
     internal static class Program
@@ -44,7 +44,8 @@ namespace XTyping
             .OrderBy(s => s, StringComparer.CurrentCultureIgnoreCase).ToArray();
         readonly Timer clock = new Timer { Interval = 600 };
         NotifyIcon tray;
-        Button power;
+        Button power, updateButton;
+        Action checkUpdates;
         Label status, notice;
         ComboBox mode, code, face;
         internal Editor Pad { get; private set; }
@@ -157,8 +158,10 @@ namespace XTyping
             TextAt(side,"BỘ GÕ WINDOWS",22,368,166,27,9,Color.FromArgb(147,180,190),true);
             power = ActionAt(side,"Bật toàn hệ thống",18,403,172,ToggleSystem,true);
             status = TextAt(side,"Chỉ gõ trong X-Typing",21,447,171,64,9.5f,Color.White);
+            updateButton = ActionAt(side,"Cập nhật",18,513,172,() => { if (checkUpdates != null) checkUpdates(); });
+            updateButton.Height = 36;
             TextAt(side,"Ctrl+Alt+F8  Gõ trực tiếp\nCtrl+Alt+F7  Gõ nhanh",21,290,181,65,9.5f,Color.White);
-            TextAt(side,"1.2    •    Gõ ngoại tuyến",21,557,169,32,9,Color.FromArgb(180,203,215));
+            TextAt(side,"1.2.1  •    Gõ ngoại tuyến",21,557,169,32,9,Color.FromArgb(180,203,215));
             notice = TextAt(this,"",242,567,660,40,9.5f,Accent,true);
             BuildPad(pages[0]);
             BuildConversion(pages[1]);
