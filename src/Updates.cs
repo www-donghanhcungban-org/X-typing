@@ -153,6 +153,8 @@ namespace XTyping
                 busy = true;
                 check.Enabled = false;
                 check.Text = "Đang kiểm tra…";
+                updateButton.Enabled = false;
+                updateButton.Text = "Đang kiểm tra…";
                 try
                 {
                     using (var id = WindowsIdentity.GetCurrent())
@@ -184,6 +186,8 @@ namespace XTyping
                     {
                         check.Text = installed ? "Đã cập nhật · Mở lại để áp dụng" : "Kiểm tra cập nhật…";
                         check.Enabled = !installed;
+                        updateButton.Enabled = !installed;
+                        updateButton.Text = installed ? "Mở lại để áp dụng" : "Cập nhật";
                     }
                 }
             }
@@ -199,6 +203,7 @@ namespace XTyping
                 }
                 catch (Exception ex) { MessageBox.Show(ex.Message,"X-Typing"); }
             };
+            checkUpdates = async () => await Check(true);
             check.Click += async (s,e) => await Check(true);
             timer.Tick += async (s,e) => await Check(false);
             Shown += async (s,e) => { timer.Start(); await Check(false); };

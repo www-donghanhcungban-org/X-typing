@@ -65,6 +65,15 @@ namespace XTyping
                 "English test project three quick brown fox jumps over the lazy dog please press download address").Split(' '))
                 Eq(b.Choose(word), word, "en " + word);
             Eq(b.Repair("Tooi cos two files, tưo TWO. Xin chaof!"), "Tôi có two files, two TWO. Xin chào!", "repair");
+            Eq(b.Repair("tất car, hết car"), "tất cả, hết cả", "phrase");
+            Eq(b.Repair("two cars car"), "two cars car", "phrase english");
+            var ps = new Session(b);
+            string typed2 = "";
+            foreach (char c in "tatas") typed2 = Apply(typed2, ps.Letter(c, Alphabet.Unicode));
+            ps.End(true);
+            typed2 += " ";
+            foreach (char c in "car") typed2 = Apply(typed2, ps.Letter(c, Alphabet.Unicode));
+            Eq(typed2, "tất cả", "phrase typed");
             Eq(b.Repair("Tưo TƯO tưo Việt Nam 123 😊"), "Two TWO two Việt Nam 123 😊", "case");
             string literal = "tooi@example.com https://test.com/tooi?x=1 tooi.txt CAD_2026 toi123";
             Eq(b.Repair(literal), literal, "protected");

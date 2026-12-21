@@ -45,6 +45,14 @@ namespace XTyping
         static readonly HashSet<string> VietContext = Telex.Words(
             "tôi bạn mình chúng em anh ngày tên đây là nó tôi có của và đã sẽ đang rất chào này một xin cho muốn cần người được đâu với ở trong những tiếng việt hôm");
         static readonly HashSet<string> Contextual = Telex.Words("sex its");
+        // English look-alikes that become Vietnamese only after a specific Vietnamese word.
+        static readonly Dictionary<string, HashSet<string>> Phrases = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "car", Telex.Words("tất hết bao") },
+            { "as", Telex.Words("ái chào") },
+            { "is", Telex.Words("thì") },
+            { "us", Telex.Words("cũng") }
+        };
         static readonly Regex Tokens = new Regex(
             @"(?:\b(?:https?://|www\.)\S+)|(?:[\w.+%-]+@[\w.-]+)|(?:\b[\w-]+(?:\.[\w-]+)+\b)|(?:\b\w*[\d_]\w*\b)|(?:\p{L}[\p{L}\p{M}]*)",
             RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -95,13 +103,21 @@ namespace XTyping
             if (char.IsUpper(source[0])) return char.ToUpperInvariant(value[0]) + value.Substring(1);
             return value;
         }
-        public string Choose(string raw, bool previousVi = false)
+        public string Choose(string raw, bool previousVi = false, string previous = "")
         {
             if (Mode == Mode.Literal || raw.Length == 0 || raw.Length > 24) return raw;
             string value;
             if (custom.TryGetValue(raw, out value))
                 return value.Equals(raw, StringComparison.OrdinalIgnoreCase) ? raw : MatchCase(raw, value);
-            if (Mode == Mode.Smart && English.Contains(raw) && !(previousVi && Contextual.Contains(raw))) return raw;
+            HashSet<string> after;
+            bool phrase = previous.Length > 0 && Phrases.TryGetValue(raw, out after) && after.Contains(previous);
+            // After a Vietnamese word, a look-alike that forms a valid syllable is read as Vietnamese.
+            if (!phrase && previousVi && Mode == Mode.Smart && English.Contains(raw))
+            {
+                string guess = Telex.Compose(raw, Modern);
+                phrase = guess != raw && Telex.Valid(guess);
+            }
+            if (Mode == Mode.Smart && English.Contains(raw) && !phrase && !(previousVi && Contextual.Contains(raw))) return raw;
             string vi = Telex.Compose(raw, Modern);
             if (Mode == Mode.Vietnamese || vi == raw) return vi;
             if (raw.Length == 2 && vi.Length == 1 && "đăâêôơư".IndexOf(char.ToLowerInvariant(vi[0])) >= 0) return vi;
@@ -116,17 +132,19 @@ namespace XTyping
         public string Repair(string input)
         {
             bool vi = false;
+            string prev = "";
             int last = 0;
             var nfc = input.Normalize();
             return Tokens.Replace(nfc, m =>
             {
-                if (m.Index > last && nfc.Substring(last, m.Index - last).Trim(' ', '\t').Length != 0) vi = false;
+                if (m.Index > last && nfc.Substring(last, m.Index - last).Trim(' ', '\t').Length != 0) { vi = false; prev = ""; }
                 last = m.Index + m.Length;
                 string result = m.Value, raw;
-                if (Ascii.IsMatch(result)) result = Choose(result, vi);
+                if (Ascii.IsMatch(result)) result = Choose(result, vi, prev);
                 else if (Mode == Mode.Smart && Broken.TryGetValue(result, out raw) && raw.Length > 0)
                     result = MatchCase(result, raw);
                 vi = IsVi(result) && !result.Contains("@") && !result.Contains(".");
+                prev = result.ToLowerInvariant();
                 return result;
             });
         }
@@ -150,6 +168,7 @@ namespace XTyping
         readonly Bilingual engine;
         string raw = "", shown = "";
         bool previousVi, alternate, passthrough;
+        string previous = "";
         Alphabet alphabet;
         public Session(Bilingual engine) { this.engine = engine; }
         public bool Active => raw.Length > 0;
@@ -157,11 +176,12 @@ namespace XTyping
         {
             raw = shown = "";
             previousVi = alternate = false;
+            previous = "";
             passthrough = literalUntilSpace;
         }
         string Result()
         {
-            string best = engine.Choose(raw, previousVi);
+            string best = engine.Choose(raw, previousVi, previous);
             return !alternate ? best : best == raw ? Telex.Compose(raw, engine.Modern) : raw;
         }
         Edit Update()
@@ -206,9 +226,11 @@ namespace XTyping
         }
         public void End(bool space)
         {
-            bool vi = space && Active && Bilingual.IsVi(Result());
+            string word = space && Active ? Result() : "";
+            bool vi = word.Length > 0 && Bilingual.IsVi(word);
             Reset();
             previousVi = vi;
+            previous = word.ToLowerInvariant();
         }
     }
 }
