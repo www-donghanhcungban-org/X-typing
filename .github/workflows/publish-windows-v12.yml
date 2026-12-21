@@ -1,0 +1,64 @@
+name: Publish X-Typing v1.2.0
+on:
+  push:
+    branches: [release/windows-v1.2.0]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify the tested Windows artifact and publish the executable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = $env:GITHUB_REPOSITORY
+          $source = '530da61418ce791be9fd384b10c440186cd889a6'
+          $run = gh api "repos/$repo/actions/runs/50727133367" | ConvertFrom-Json
+          if ($run.conclusion -ne 'success' -or $run.head_sha -ne $source) { throw 'Unexpected build' }
+          $headers = @{Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json'}
+          Invoke-WebRequest -Uri "https://api.github.com/repos/$repo/actions/artifacts/17406947466/zip" -Headers $headers -OutFile build.zip
+          if ((Get-FileHash build.zip).Hash -ne 'c01866ce4f92486a97a25548298286c0fdb015f75322de89bc394c07a35f5c5d') { throw 'Unexpected artifact digest' }
+          Expand-Archive build.zip -DestinationPath build
+          $items = @(Get-ChildItem build -Recurse -File -Filter X-Typing.exe)
+          if ($items.Count -ne 1) { throw 'Expected one executable' }
+          Copy-Item -LiteralPath $items[0].FullName -Destination X-Typing.exe
+          $hash = (Get-FileHash X-Typing.exe).Hash.ToLowerInvariant()
+          "$hash  X-Typing.exe" | Set-Content SHA256.txt -Encoding ascii
+          Write-Host "SHA256 $hash"
+          $notes = 'Windows 10/11 x64, .NET Framework 4.8. Thoát bản cũ và thay EXE một lần. X-Typing tự kiểm tra GitHub Releases khi mở và mỗi 12 giờ. Bản mới áp dụng khi mở lại. Nhấp phải biểu tượng khay hệ thống để tắt OTA hoặc kiểm tra ngay. Giữ bản sao .ota.bak. Tệp chưa ký số.'
+          gh release create v1.2.0 X-Typing.exe SHA256.txt --repo $repo --target $source --title 'X-Typing 1.2.0 cho Windows' --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
+
+      - name: Test OTA metadata and download with the shipped .NET Framework client
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $path = (Resolve-Path X-Typing.exe).Path
+          $type = [Reflection.Assembly]::LoadFile($path).GetType('XTyping.Updates')
+          $flags = [Reflection.BindingFlags]'NonPublic,Static'
+          $read = $type.GetMethod('Read',$flags)
+          $url = $type.GetField('Latest',$flags).GetRawConstantValue()
+          for ($i=0; $i -lt 4; $i++) {
+            try {
+              $result = $type.GetMethod('Fetch',$flags).Invoke($null,$null)
+              if ($null -ne $result) { throw 'Expected current version' }
+              $data = $read.Invoke($null,@($url,524288,$false))
+              $json = [Text.Encoding]::UTF8.GetString($data)
+              $pkg = $type.GetMethod('Parse',$flags).Invoke($null,@($json,[Version]'1.1.0.0'))
+              if (!$pkg -or $pkg.Version -ne [Version]'1.2.0.0') { throw 'Latest version not yet available' }
+              $bytes = $read.Invoke($null,@($pkg.File.browser_download_url,$pkg.File.size,$true))
+              $hash = $type.GetMethod('Digest',$flags).Invoke($null,(,$bytes))
+              if ($hash -ne $pkg.File.digest -or $hash -ne ('sha256:'+(Get-FileHash $path).Hash)) { throw 'OTA digest mismatch' }
+              Write-Host "OTA download verified $hash"
+              break
+            } catch {
+              if ($i -eq 3) { throw }
+              Write-Host $_.Exception.GetBaseException().Message
+              Start-Sleep -Seconds 10
+            }
+          }
