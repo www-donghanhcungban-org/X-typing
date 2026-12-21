@@ -49,6 +49,13 @@ namespace XTyping
                 if (message.WParam.ToInt32() == LanguageId) { ToggleLanguage(); return; }
                 if (message.WParam.ToInt32() == DirectId)
                 {
+                    if (!windows.CanRequestDirect)
+                    {
+                        tray?.ShowBalloonTip(2500,"X-Typing",
+                            "Đang ở chế độ Anh. Nhấn Ctrl+Space để chuyển sang Việt, rồi nhấn Ctrl+Alt+F8.",
+                            ToolTipIcon.Info);
+                        return;
+                    }
                     bool requested = windows.ToggleDirect();
                     tray?.ShowBalloonTip(2200,"X-Typing",requested ?
                         "Đã yêu cầu gõ trực tiếp. Enter, Tab hoặc Esc để kết thúc. Không dùng khi nhập mật khẩu." :

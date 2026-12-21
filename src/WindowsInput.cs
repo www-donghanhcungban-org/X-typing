@@ -82,7 +82,17 @@ namespace XTyping
         }
         public Alphabet Target { get; set; }
         public bool Enabled => keyboardHandle != IntPtr.Zero;
-        public bool Paused { get; set; }
+        bool paused;
+        public bool Paused
+        {
+            get => paused;
+            set
+            {
+                paused = value;
+                if (value) CancelDirect();
+            }
+        }
+        internal bool CanRequestDirect => !Paused && engine.Mode != Mode.Literal;
         public string Status
         {
             get
@@ -277,6 +287,7 @@ namespace XTyping
         }
         public bool ToggleDirect()
         {
+            if (!CanRequestDirect) return false;
             Reset();
             var hwnd = GetForegroundWindow();
             uint thread = GetWindowThreadProcessId(hwnd,out int pid);

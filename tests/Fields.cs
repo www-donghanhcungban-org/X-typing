@@ -67,6 +67,17 @@ namespace XTyping
     {
         static void FieldRules()
         {
+            var language = new Bilingual { Mode = Mode.Literal };
+            using (var input = new WindowsInput(language))
+            {
+                Eq(input.CanRequestDirect,false,"English cannot request direct input");
+                Eq(input.ToggleDirect(),false,"English ignores direct input hotkey");
+                input.Paused = true;
+                language.Mode = Mode.Vietnamese;
+                Eq(input.CanRequestDirect,false,"paused input cannot request direct typing");
+                input.Paused = false;
+                Eq(input.CanRequestDirect,true,"Vietnamese accepts direct shortcut");
+            }
             Eq(WindowsInput.ExcelTransition(true,true,false,true),true,"first key starts Excel editor");
             Eq(WindowsInput.ExcelTransition(false,true,false,true),false,"different workbook");
             Eq(WindowsInput.ExcelTransition(true,false,false,true),false,"cell changed by click");
