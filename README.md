@@ -81,3 +81,7 @@ pwsh -File ./build.ps1 -Task Run
 ```
 
 Lệnh đầu kiểm tra mã, biên dịch `dist/X-Typing.exe`, chạy kiểm thử lõi và WinForms. Các tác vụ riêng gồm Lint, Check, Test, UI và Build. Bộ kiểm thử không bật móc gõ trên desktop. Xem [thiết kế và kiểm thử](docs/ENGINE.md) để thử với ứng dụng ngoài.
+
+### Kiểm định trên Windows
+
+Chạy `python3 build.py All` để kiểm tra nguồn, biên dịch và chạy bộ kiểm thử gồm WinForms. Cần Windows x64, .NET Framework 4.8, .NET SDK 8 trở lên và Python 3.13 trở lên. Lệnh `./release-check.ps1` dùng Bash của Git for Windows để kiểm định trên Windows kể cả khi máy có WSL. Lệnh trả lại mã thoát của cổng phát hành và phục hồi PATH sau khi chạy.

@@ -202,6 +202,7 @@ namespace XTyping
             }
             string bare = b.ToString().ToLowerInvariant();
             // Open uơ (huơ, thuở) contrasts with closed ươ (hương, thường).
+            if (bare == "thươ" && tone == 3) b[2] = Like('u', b[2]);
             int pair = bare.IndexOf("uơ", StringComparison.Ordinal);
             if (pair >= 0 && pair + 2 < bare.Length && !(pair == 1 && bare[0] == 'q'))
                 b[pair] = Like('ư', b[pair]);

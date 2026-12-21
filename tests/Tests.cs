@@ -25,7 +25,7 @@ namespace XTyping
             coooongs=côống booocs=boóc vooocj=voọc xooong=xoong huow=huơ khuawngs=khuắng khuwaf=khừa
             gif=gì gias=giá giux=giũ giex=giẽ gieengs=giếng giuwx=giữ
             quas=quá quans=quán quocso=quốc quyeets=quyết quyeenf=quyền
-            hoaf=hòa hoangf=hoàng thuys=thúy thuowr=thuở duwowis=dưới huowng=hương
+            hoaf=hòa hoangf=hoàng thuys=thúy thuowr=thuở thuwowr=thuở THUWOWR=THUỞ thuowngr=thưởng thuwowngr=thưởng duwowis=dưới huowng=hương
             ngayf=ngày moois=mối luyeenj=luyện nguyeenx=nguyễn kieeur=kiểu
             yeeu=yêu thieets=thiết gn=gn chaays=chấy vaof=vào xay=xay xaay=xây
             mawsn=mắn mays=máy gox=gõ goos=gố goof=gồ doofi=dồi noois=nối khoong=không
