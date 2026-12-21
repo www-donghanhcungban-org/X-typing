@@ -9,6 +9,15 @@ Bộ gõ Việt – Anh cho Windows 10/11 x64. Chạy ngoại tuyến, có ô so
 3. Trong **Soạn thảo**, chọn **Tự động Việt / Anh**. Thử gõ `Tooi cos two files` để nhận **Tôi có two files**.
 4. Muốn gõ ở ứng dụng khác, bấm **Bật toàn hệ thống** rồi đặt con trỏ vào ô soạn thảo. Thu nhỏ để giữ ứng dụng ở khay hệ thống. Nhấp đúp biểu tượng X để mở lại, nhấp phải để tắt hoặc thoát. Đóng cửa sổ sẽ thoát hẳn.
 
+### Zalo, Terminal và các ô nhập đặc biệt
+
+Thoát bản cũ từ khay hệ thống trước khi mở bản mới. Bật gõ toàn hệ thống và chọn Unicode.
+
+- **Zalo** — nhấp ô tin nhắn và thử `Tooi cos two files`. Nếu chưa có dấu, nhấn **Ctrl+Alt+F8** ngay trong ô rồi gõ lại.
+- **Windows Terminal, PowerShell, CMD** — nhấn **Ctrl+Alt+F8** tại dòng muốn gõ tiếng Việt. Chế độ trực tiếp chỉ dành cho cửa sổ hiện tại. Nhấn lại để tắt. Enter, Tab, Esc hoặc chuyển cửa sổ kết thúc chế độ này. Các phím vẫn có tác dụng trong ứng dụng đích. Kiểm tra lệnh trước khi nhấn Enter.
+- **Gõ nhanh** — nhấn **Ctrl+Alt+F7**, soạn Unicode rồi nhấn **Ctrl+Enter** để thay nội dung clipboard và quay lại. Tự dán bằng **Ctrl+V** trong Zalo hoặc **Ctrl+Shift+V** trong Windows Terminal. Esc để hủy.
+- Không dùng chế độ trực tiếp hoặc clipboard cho mật khẩu và khóa bí mật. Terminal có thể không báo đang nhập mật khẩu. Cửa sổ quyền cao hơn hoặc ứng dụng chặn phím mô phỏng có thể không nhận dấu.
+
 | Phím / thao tác | Kết quả |
 | --- | --- |
 | `two`, `Two`, `TWO` | Giữ tiếng Anh và kiểu viết hoa |
