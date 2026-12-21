@@ -1,0 +1,35 @@
+name: Publish X-Typing v1.1.0
+on:
+  push:
+    branches: [release/windows-v1.1.0]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify the tested Windows artifact and publish the executable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = $env:GITHUB_REPOSITORY
+          $source = 'd5bba8887e74a661ddd6e0acd11d011fa3b22271'
+          $run = gh api "repos/$repo/actions/runs/50726428815" | ConvertFrom-Json
+          if ($run.conclusion -ne 'success' -or $run.head_sha -ne $source) { throw 'Unexpected build' }
+          $headers = @{Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json'}
+          Invoke-WebRequest -Uri "https://api.github.com/repos/$repo/actions/artifacts/17406712249/zip" -Headers $headers -OutFile build.zip
+          if ((Get-FileHash build.zip).Hash -ne '20acbbb65fbdbdb23d03edbb7ba4289fe54ef0322dcdfc7db6cf16b29b97ad1b') { throw 'Unexpected artifact digest' }
+          Expand-Archive build.zip -DestinationPath build
+          $items = @(Get-ChildItem build -Recurse -File -Filter X-Typing.exe)
+          if ($items.Count -ne 1) { throw 'Expected one executable' }
+          Copy-Item -LiteralPath $items[0].FullName -Destination X-Typing.exe
+          $hash = (Get-FileHash X-Typing.exe).Hash.ToLowerInvariant()
+          "$hash  X-Typing.exe" | Set-Content SHA256.txt -Encoding ascii
+          Write-Host "SHA256 $hash"
+          $notes = 'Windows 10/11 x64, .NET Framework 4.8. Thoát bản cũ ở khay hệ thống, mở X-Typing.exe để tự bật gõ toàn hệ thống. Tự nhận diện Terminal và Zalo. Tắt bộ gõ trước khi nhập mật khẩu trong Terminal. Nhấp phải biểu tượng khay để chọn Khởi động cùng Windows. Ctrl+Alt+F7 mở ô gõ nhanh, Ctrl+Enter sao chép, dùng Ctrl+V hoặc Ctrl+Shift+V để dán. Chưa thử trực tiếp trên Zalo và Windows Terminal. Tệp chưa ký số.'
+          gh release create v1.1.0 X-Typing.exe SHA256.txt --repo $repo --target $source --title 'X-Typing 1.1.0 cho Windows' --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
