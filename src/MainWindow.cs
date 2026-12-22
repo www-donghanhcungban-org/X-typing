@@ -466,13 +466,14 @@ namespace XTyping
                 Pad.Forget();
                 bool selected = Pad.SelectionLength > 0;
                 if (!selected) Pad.SelectAll();
+                int start = Pad.SelectionStart;
                 string before = Pad.SelectedText;
                 string after = Legacy.Encode(engine.Repair(Legacy.Decode(before, Pad.Code)), Pad.Code);
                 if (before != after) Pad.SelectedText = after;
                 else if (!selected) Pad.DeselectAll();
                 Pad.Focus();
                 notice.Text = before == after ? "Không tìm thấy từ cần sửa." : "Đã sửa đoạn văn. Nhấn Ctrl+Z để hoàn tác.";
-                ProofreadPad();
+                ProofreadPad(start, after.Length);
             });
             ActionAt(p,"Xóa ô",352,481,96,() => { Pad.SelectAll(); Pad.SelectedText = ""; Pad.Focus(); });
             ActionAt(p,"Đưa sang chuyển mã",460,481,237,() =>

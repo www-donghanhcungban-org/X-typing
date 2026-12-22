@@ -27,14 +27,14 @@ Dịch vụ lỗi thì nghỉ 30 giây rồi tăng dần tới 15 phút, hoặc 
 Điều khoản cần biết:
 
 - **Groq**: [Services Agreement](https://console.groq.com/docs/legal/services-agreement) yêu cầu từ 18 tuổi, ghi dịch vụ "not for consumer use" và không dùng nội dung để huấn luyện. Theo [trang dữ liệu](https://console.groq.com/docs/your-data), mặc định Groq không giữ nội dung, trừ nhật ký xử lý sự cố hoặc lạm dụng tối đa 30 ngày. Có thể tắt trong Data Controls. Mỗi người tự tạo khóa, không nhúng khóa chung vào ứng dụng.
-- **Claude Code**: [tài liệu pháp lý](https://code.claude.com/docs/en/legal-and-compliance) không cho bên thứ ba dùng đăng nhập gói thuê bao thay cho người dùng của họ. X-Typing không chạm vào đăng nhập, chỉ gọi chương trình mà chính người dùng đã cài và đăng nhập. Phát hành rộng rãi thì nên dùng khóa API. Hook của Claude Code vẫn bật.
+- **Claude Code**: [tài liệu pháp lý](https://code.claude.com/docs/en/legal-and-compliance) không cho bên thứ ba dùng đăng nhập gói thuê bao thay cho người dùng của họ. X-Typing không chạm vào đăng nhập, chỉ gọi chương trình mà chính người dùng đã cài và đăng nhập. Phát hành rộng rãi thì nên dùng khóa API. Hook của Claude Code vẫn bật; công cụ và máy chủ MCP của người dùng thì không được mở cho lần hỏi này.
 - **Codex**: OpenAI [khuyên dùng khóa API](https://developers.openai.com/codex/auth) khi gọi bằng chương trình, không thấy điều cấm.
 - **Gemini CLI**: không hỗ trợ vì [điều khoản của Google](https://www.geminicli.com/docs/resources/tos-privacy) coi phần mềm bên thứ ba điều khiển nó là vi phạm. Dùng khóa API của Gemini. Gói miễn phí của Gemini dùng nội dung để huấn luyện.
 - **Claude Opus 5.6** (mặc định khi chọn API của Claude) cần giữ dữ liệu 30 ngày. `claude-haiku-5-5` rẻ hơn 40 lần.
 
 ## Dữ liệu và khóa
 
-Gửi đi: tối đa 16 từ vừa gõ. Từ có số, `@`, `/`, `.` ở giữa được thay bằng `#`. Tên người viết bằng chữ không bị che. **Sửa đoạn đã dán** gửi từng câu có từ nghi sai, tối đa 40 câu mỗi lần bấm. Địa chỉ phải là https, hoặc http trong máy và mạng nội bộ. Không đi theo chuyển hướng.
+Gửi đi: tối đa 16 từ vừa gõ. Cả cụm giữa hai dấu cách được thay bằng `#` nếu có chữ số, dấu chấm ở giữa hoặc một trong các ký tự `@ / \ _ = & % # ~ +`. Phần gõ tiếp sau một địa chỉ cũng vậy. Tên người viết bằng chữ, và phần sau dấu cách của một đường dẫn, không bị che. **Sửa đoạn đã dán** gửi từng câu có từ nghi sai, tối đa 40 câu mỗi lần bấm, câu dài quá 600 ký tự thì chỉ xét trong máy. Địa chỉ phải là https, hoặc http trong máy và mạng nội bộ. Không đi theo chuyển hướng, không qua proxy khi dùng http. Mô hình Ollama có đuôi `cloud` được coi là dịch vụ bên ngoài.
 
 Khóa API (`Secret.cs`): không lưu khóa gốc. Khóa được mã hóa bằng DPAPI, phạm vi [CurrentUser](https://learn.microsoft.com/dotnet/api/system.security.cryptography.dataprotectionscope), kèm địa chỉ máy chủ đã nhập. Đổi địa chỉ thì khóa không dùng được. X-Typing chỉ giải mã lúc gọi, không hiện lại, và che khóa trong thông báo lỗi. Trước khi lưu có hộp cảnh báo, và có nút **Xóa khóa**.
 
@@ -42,16 +42,17 @@ Giới hạn của DPAPI: phần mềm chạy bằng chính tài khoản Windows
 
 ## Nhật ký và máy nhận báo cáo
 
-Hai lựa chọn riêng, đều tắt sẵn. Nhật ký ở `%LOCALAPPDATA%\X-Typing\corrections.jsonl`, tối đa khoảng 1 MB và một tệp cũ. Mỗi dòng gồm ngày, cách sửa, từ sai, từ đúng, từ đứng trước, có bị lấy lại không. Từ viết hoa giữa câu không được ghi vì thường là tên riêng.
+Hai lựa chọn riêng, đều tắt sẵn. Nhật ký ở `%LOCALAPPDATA%\X-Typing\corrections.jsonl`, tối đa khoảng 1 MB và một tệp cũ. Mỗi dòng gồm ngày, cách sửa, từ sai, từ đúng, từ đứng trước, có bị lấy lại không. Từ viết hoa không được ghi vì có thể là tên riêng, từ gõ ở Terminal, thanh địa chỉ, trình soạn mã và chế độ gõ trực tiếp cũng không.
 
-Khi bật gửi, các cặp từ được gộp theo số lần và gửi mỗi giờ kèm phiên bản. Máy nhận là `server/report.py`, chỉ cần Python:
+Khi bật gửi, các cặp từ được gộp theo số lần và gửi mỗi giờ kèm phiên bản. Từ chờ gửi nằm ở `unsent.jsonl`, bị xóa khi tắt gửi hoặc đổi máy chủ. Máy nhận là `server/report.py`, chỉ cần Python:
 
 ```powershell
-$env:XT_REPORT_TOKEN = '<chuỗi ngẫu nhiên từ 16 ký tự>'
+$env:XT_REPORT_TOKEN = '<chuỗi ngẫu nhiên từ 16 ký tự, người dùng nhập>'
+$env:XT_READ_TOKEN = '<chuỗi ngẫu nhiên khác, chỉ bạn giữ>'
 python3 server/report.py --port 8787 --db reports.sqlite
 ```
 
-Nhập `http://127.0.0.1:8787/report` và mật khẩu đó trong trang Trợ lý AI rồi bấm **Lưu và gửi**. Muốn nhận từ máy khác qua Internet thì đặt sau một proxy có https.
+Nhập `http://127.0.0.1:8787/report` và chuỗi thứ nhất vào ô **Mật khẩu** trong trang Trợ lý AI rồi bấm **Lưu và gửi**. Muốn nhận từ máy khác qua Internet thì đặt sau một proxy có https. Hai địa chỉ dưới đây đòi chuỗi thứ hai, nên người gửi không đọc được dữ liệu của người khác.
 
 - `GET /undone.tsv`: các lần sửa bị người dùng lấy lại, tức lỗi của bộ gõ, nhiều nhất trước.
 - `GET /pairs.tsv`: các lần sửa được giữ, đúng định dạng của `Tests.exe Spelling` và `Tests.exe Tune` để chỉnh lại hệ số.

@@ -699,9 +699,11 @@ namespace XTyping
                 // Enter may also have picked a suggestion or started a search. Then the text
                 // goes on, usually with a space.
                 sentence.Seed(c.Before ?? (newLine && vk >= 65 && vk <= 90 ? "" : null));
+                session.Join(c.Before);
                 line = null;
             }
             bool shift = Down(16), active = session.Active;
+            session.Quiet = c.Plain || c.Direct;
             if (vk == 0x78 && active && !shift) return Emit(session.Toggle(), c);
             if (vk == 8 && !shift)
             {

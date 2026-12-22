@@ -148,6 +148,7 @@ namespace XTyping
             public string Tail; // separators typed after the word
             public Context Before; // what was known before this word
             public long Id;
+            public bool Linked;
         }
         readonly Bilingual engine;
         readonly List<Past> past = new List<Past>();
@@ -165,6 +166,11 @@ namespace XTyping
         string typed, corrected;
         Past undone; // the word before that correction
         bool kept; // the user took a correction back: leave the word alone
+        // Since the last space there was something that only addresses, paths and numbers have.
+        bool linked;
+        bool counted; // the last correction was written down
+        // Nothing typed here is written down: an address bar, code, or direct mode.
+        public bool Quiet { get; set; }
         Alphabet alphabet;
         public Session(Bilingual engine) { this.engine = engine; }
         public bool Active => raw.Length > 0;
@@ -179,6 +185,18 @@ namespace XTyping
             context.Forget();
             passthrough = literalUntilSpace;
             amended = null;
+            linked = false;
+        }
+        // What stands before the caret, when that is known: the next word may go on an address.
+        public void Join(string before)
+        {
+            if (!Active && past.Count == 0) linked = Bilingual.Joined(before);
+        }
+        const string Links = "@/\\_=&%#~+";
+        void Clean(bool still)
+        {
+            Reset();
+            linked = still;
         }
         void Clear()
         {
@@ -220,6 +238,7 @@ namespace XTyping
             screen = last.Text;
             alphabet = last.Code;
             context = last.Before;
+            linked = last.Linked;
             resumed = true;
             verbatim = raw == screen;
         }
@@ -285,7 +304,8 @@ namespace XTyping
             if (engine.IsRule(keys) || engine.Choose(keys) != unicode) keys = engine.Spell(unicode);
             if (keys == null) { past.Clear(); return; }
             if (past.Count == 16) past.RemoveAt(0);
-            past.Add(new Past { Raw = keys, Shown = word, Text = unicode, Code = alphabet, Tail = separator.ToString(), Before = before, Id = System.Threading.Interlocked.Increment(ref words) });
+            past.Add(new Past { Raw = keys, Shown = word, Text = unicode, Code = alphabet, Tail = separator.ToString(), Before = before, Linked = linked,
+                Id = System.Threading.Interlocked.Increment(ref words) });
         }
         // The finished words that Amend can still reach.
         public Passage Review()
@@ -295,7 +315,8 @@ namespace XTyping
             for (int i = 0; i < past.Count; i++)
             {
                 starts[i] = text.Length;
-                text.Append(past[i].Text).Append(past[i].Tail);
+                // The rest of an address stays out of it.
+                text.Append(past[i].Linked ? new string('#', past[i].Text.Length) : past[i].Text).Append(past[i].Tail);
             }
             return new Passage { Text = text.ToString(), Starts = starts, Ids = past.Select(p => p.Id).ToArray() };
         }
@@ -395,7 +416,7 @@ namespace XTyping
                 if (back != null)
                 {
                     Restored = true;
-                    engine.Journal?.Undone();
+                    if (!Quiet) engine.Journal?.Undone();
                     return back;
                 }
             }
@@ -408,7 +429,7 @@ namespace XTyping
                     if (past.Count > 0) past.RemoveAt(past.Count - 1);
                     Restore(undone);
                     kept = true;
-                    engine.Journal?.Undone();
+                    if (counted) engine.Journal?.Undone();
                     return undo;
                 }
                 // Erasing ends literal mode, as after a mistyped digit.
@@ -446,6 +467,7 @@ namespace XTyping
         {
             Edit delta = Edit.Between(shown, raw);
             Reset(true);
+            linked = true;
             return delta;
         }
         // A separator finished the word. A non-null edit already contains the
@@ -461,7 +483,7 @@ namespace XTyping
             // A bracket or an apostrophe does not end the sentence.
             Context sentence = context.Copy();
             if (Active) sentence.Add(raw, fix ?? screen);
-            Reset();
+            Clean(next != '\0' && !char.IsWhiteSpace(next) && !char.IsControl(next) && (linked || Links.IndexOf(next) >= 0));
             context = sentence;
             return changes;
         }
@@ -473,6 +495,7 @@ namespace XTyping
         public Edit Commit(char separator, bool plain = false)
         {
             Edit changes = Finish(separator, plain);
+            if (separator == ' ') linked = false;
             // Applications turn :D and ;) into pictures, so nothing is certain before them.
             if (separator == ':' || separator == ';') past.Clear();
             return changes;
@@ -480,7 +503,7 @@ namespace XTyping
         Edit Finish(char separator, bool plain)
         {
             amended = null;
-            if (passthrough) { Reset(); return null; }
+            if (passthrough) { Clean(linked); return null; }
             if (!Active)
             {
                 typed = corrected = null;
@@ -502,14 +525,15 @@ namespace XTyping
                 if (recased)
                 {
                     Edit lower = Edit.Between(shown, Legacy.Encode(Result(), alphabet) + separator);
-                    Reset();
+                    Clean(linked);
                     return lower;
                 }
                 Remember(raw, shown, screen, earlier, separator);
                 Clear();
                 return null;
             }
-            if (fix != raw) engine.Journal?.Fixed("tu", screen, fix, context.Previous);
+            counted = fix != raw && !Quiet && !linked;
+            if (counted) engine.Journal?.Fixed("tu", screen, fix, context.Preceding);
             string before = shown, word = Legacy.Encode(fix, alphabet), after = word + separator;
             Edit changes = Edit.Between(before, after);
             // Raw keys given back are what the user typed: there is nothing to undo.

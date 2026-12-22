@@ -154,6 +154,8 @@ namespace XTyping
             int start = Environment.TickCount;
             Dictionary<int, string> chosen = Put(asked, masked, open.Select(c => c.Question).ToList());
             if (chosen == null) return complete;
+            // Switched off, or another service was chosen, while it was thinking.
+            lock (door) if (judge != asked) return complete;
             var fixes = new Dictionary<Case, int>();
             for (int i = 0; i < open.Count; i++)
                 if (chosen.TryGetValue(i, out string word)) fixes[open[i]] = Array.IndexOf(open[i].Question.Options, word);
@@ -183,7 +185,7 @@ namespace XTyping
             try
             {
                 Dictionary<int, string> chosen = asked.Ask(masked, questions);
-                lock (door) { failures = 0; resting = false; }
+                lock (door) if (asked == judge) { failures = 0; resting = false; }
                 return chosen;
             }
             catch (AgentException e)
@@ -240,11 +242,12 @@ namespace XTyping
             lock (door) { asked = Paused() ? null : judge; by = label; }
             var better = new StringBuilder();
             int end = 0, requests = 0;
-            foreach (Match part in Regex.Matches(text, @"[^.!?\r\n]+[.!?]*"))
+            // Cut where no address can be cut in two.
+            foreach (Match part in Regex.Matches(Bilingual.Mask(text), @"[^.!?\r\n]+[.!?]*"))
             {
                 better.Append(text, end, part.Index - end);
                 end = part.Index + part.Length;
-                string sentence = part.Value;
+                string sentence = text.Substring(part.Index, part.Length);
                 var fixes = new List<KeyValuePair<Question, string>>();
                 var open = new List<Question>();
                 List<Suspect> suspects = engine.Suspects(sentence, out string masked);

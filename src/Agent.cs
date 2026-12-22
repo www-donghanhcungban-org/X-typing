@@ -91,7 +91,7 @@ namespace XTyping
     // computer offers: it never writes text, so it cannot invent any, whatever the text tells it.
     internal sealed class Agent : IJudge
     {
-        const int Largest = 1 << 20;
+        const int Largest = 1 << 18;
         readonly Provider provider;
         // locked: the key as Secret keeps it, opened only while a request is made.
         readonly string url, model, locked;
@@ -114,10 +114,12 @@ namespace XTyping
 
         // Whether text sent there stays on this computer.
         internal static bool IsHere(string address) => Uri.TryCreate(address, UriKind.Absolute, out Uri uri) && uri.IsLoopback;
+        // Ollama passes models named like this on to its own service.
+        internal static bool Remote(string address, string model) => !IsHere(address) || Regex.IsMatch(model ?? "", @"(?i)[:-]cloud\s*\z");
         // Plain http shows the text and the key to everyone on the way, so it is for one's own network only.
         internal static bool Allowed(string address)
         {
-            if (!Uri.TryCreate(address, UriKind.Absolute, out Uri uri) || uri.UserInfo.Length != 0) return false;
+            if (!Uri.TryCreate(address, UriKind.Absolute, out Uri uri) || (uri.UserInfo + uri.Query + uri.Fragment).Length != 0) return false;
             if (uri.Scheme == "https") return true;
             if (uri.Scheme != "http") return false;
             if (uri.IsLoopback) return true;
@@ -243,7 +245,8 @@ namespace XTyping
             var chosen = new Dictionary<int, string>();
             if (answer == null) return chosen;
             // Some servers wrap the answer in thoughts or in a code fence.
-            answer = Regex.Replace(answer, "(?s)<think>.*?</think>", "");
+            int thoughts = answer.LastIndexOf("</think>", StringComparison.Ordinal);
+            if (thoughts >= 0) answer = answer.Substring(thoughts);
             int start = answer.IndexOf('{'), end = answer.LastIndexOf('}');
             if (start < 0 || end < start || !(Parse(answer.Substring(start, end - start + 1)) is Dictionary<string, object> found) ||
                 !(Get(found, "answers") is object[] answers)) return chosen;
@@ -287,7 +290,7 @@ namespace XTyping
             }
             catch (WebException e) { throw new AgentException(Unreachable(e), false); }
         }
-        static string Unreachable(WebException e) => e.Status == WebExceptionStatus.Timeout ? "Máy chủ AI trả lời quá chậm." :
+        static string Unreachable(WebException e) => e.Status == WebExceptionStatus.Timeout || e.Status == WebExceptionStatus.RequestCanceled ? "Máy chủ AI trả lời quá chậm." :
             "Không kết nối được máy chủ AI (" + e.Status + ").";
         AgentException Explain(int status, string reason)
         {
@@ -321,7 +324,8 @@ namespace XTyping
             request.AllowAutoRedirect = false;
             request.Timeout = request.ReadWriteTimeout = Timeout;
             request.ServicePoint.Expect100Continue = false;
-            if (IsHere(url)) request.Proxy = null;
+            // Never through a proxy without encryption.
+            if (request.RequestUri.Scheme == "http") request.Proxy = null;
             string key = Secret.Open(locked, url);
             if (provider.Claude)
             {
@@ -333,20 +337,30 @@ namespace XTyping
                 if (new Uri(url).Host.EndsWith(".azure.com", StringComparison.OrdinalIgnoreCase)) request.Headers["api-key"] = key;
                 else request.Headers[HttpRequestHeader.Authorization] = "Bearer " + key;
             }
-            if (body != null)
+            try
             {
-                byte[] bytes = Encoding.UTF8.GetBytes(body);
-                request.Method = "POST";
-                request.ContentType = "application/json";
-                request.ContentLength = bytes.Length;
-                using (Stream output = request.GetRequestStream()) output.Write(bytes, 0, bytes.Length);
+                using (Deadline(request, Timeout))
+                {
+                    if (body != null)
+                    {
+                        byte[] bytes = Encoding.UTF8.GetBytes(body);
+                        request.Method = "POST";
+                        request.ContentType = "application/json";
+                        request.ContentLength = bytes.Length;
+                        using (Stream output = request.GetRequestStream()) output.Write(bytes, 0, bytes.Length);
+                    }
+                    using (var response = (HttpWebResponse)request.GetResponse())
+                    {
+                        if (response.StatusCode != HttpStatusCode.OK) throw Explain((int)response.StatusCode, "");
+                        return Text(response, Largest);
+                    }
+                }
             }
-            using (var response = (HttpWebResponse)request.GetResponse())
-            {
-                if (response.StatusCode != HttpStatusCode.OK) throw Explain((int)response.StatusCode, "");
-                return Text(response, Largest);
-            }
+            catch (Exception e) when (e is IOException || e is ObjectDisposedException) { throw new AgentException("Máy chủ AI ngắt kết nối giữa chừng.", false); }
         }
+        // The timeouts of a request start again with every byte, so a slow drip would never end.
+        internal static IDisposable Deadline(HttpWebRequest request, int milliseconds) =>
+            new System.Threading.Timer(_ => request.Abort(), null, milliseconds, System.Threading.Timeout.Infinite);
         static string Text(HttpWebResponse response, int most)
         {
             using (Stream input = response.GetResponseStream())

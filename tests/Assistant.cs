@@ -60,6 +60,32 @@ namespace XTyping
             }
             public void Dispose() => listener.Stop();
         }
+        // Takes a request and never finishes the answer: silent, or one byte at a time.
+        sealed class Silent : IDisposable
+        {
+            readonly TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
+            volatile bool over;
+            public string Url => "http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port + "/x";
+            public Silent(int pause)
+            {
+                listener.Start();
+                new Thread(() =>
+                {
+                    try
+                    {
+                        using (TcpClient client = listener.AcceptTcpClient())
+                        using (NetworkStream stream = client.GetStream())
+                        {
+                            byte[] start = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n");
+                            if (pause > 0) stream.Write(start, 0, start.Length);
+                            while (!over) { Thread.Sleep(pause > 0 ? pause : 50); if (pause > 0) stream.WriteByte(32); }
+                        }
+                    }
+                    catch (Exception e) when (e is SocketException || e is IOException || e is ObjectDisposedException) { /* The test is over. */ }
+                }) { IsBackground = true }.Start();
+            }
+            public void Dispose() { over = true; listener.Stop(); }
+        }
         static string Chat(string content) => "200 OK\n" + Agent.Json.Serialize(new Dictionary<string, object> { ["choices"] =
             new[] { new Dictionary<string, object> { ["message"] = new Dictionary<string, object> { ["content"] = content } } },
             ["usage"] = new Dictionary<string, object> { ["prompt_tokens"] = 20, ["completion_tokens"] = 5 } });
@@ -117,6 +143,18 @@ namespace XTyping
                 Eq(string.Join(" ", agent.Models()), "a b", "models");
                 Eq(server.Heads[0].StartsWith("POST /v1/messages ") && server.Heads[0].Contains("x-api-key: k") && server.Heads[0].Contains("anthropic-version: ") && server.Heads[3].StartsWith("GET /v1/models "), true, "Claude headers");
             }
+            Eq(Agent.Allowed("https://a.vn?key=sk-1") || Agent.Allowed("https://a.vn/#x"), false, "no key inside an address");
+            foreach (string pair in "http://localhost:11434/v1 gpt-oss:120b-cloud True;http://localhost:11434/v1 glm-5:cloud True;http://localhost:11434/v1 qwen3:8b False;https://a.vn x True".Split(';'))
+                Eq(Agent.Remote(pair.Split(' ')[0], pair.Split(' ')[1]).ToString(), pair.Split(' ')[2], "leaves this computer: " + pair);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Agent.Pick(string.Concat(Enumerable.Repeat("<think>", 30000)), Asked);
+            Eq(clock.ElapsedMilliseconds < 1000, true, "an endless thought is read quickly");
+            using (var drip = new Silent(100))
+            {
+                clock.Restart();
+                Eq(Trouble(() => new Agent(new Provider(), drip.Url, "m", "") { Timeout = 1000 }.Ask("sữa trã", Asked)).StartsWith("passing"), true, "a server that drips");
+                Eq(clock.ElapsedMilliseconds < 4000, true, "is given up in time");
+            }
             Eq(Trouble(() => new Agent(new Provider(), "http://example.com/v1", "m", Secret.Lock("k", "http://example.com")).Ask("sữa trã", Asked)).StartsWith("final Địa chỉ"), true, "no key over plain http");
 
             foreach (string tool in new[] { "claude", "codex" })
@@ -125,6 +163,7 @@ namespace XTyping
                     Eq(Trouble(() => Cli.Arguments(tool, bad, true)).StartsWith("final Tên mô hình"), true, "model name " + bad);
                 string arguments = Cli.Arguments(tool, Provider.All.Single(p => p.Tool == tool).Model, false);
                 Eq(arguments.Contains("medium"), true, tool + " thinks at a medium level");
+                Eq(tool == "codex" || arguments.Contains("--strict-mcp-config"), true, "no servers of the user are started");
                 Eq(new[] { "danger", "bypass", "--setting-sources", "--safe-mode", "--bare", "yolo" }.Any(arguments.Contains), false, tool + " keeps the hooks and limits of the user");
             }
             Eq(Cli.Arguments("claude", "claude-haiku-5-5", false).Contains("--tools \"\""), true, "Claude Code gets no tools");
@@ -264,6 +303,15 @@ namespace XTyping
             public Dictionary<int, string> Ask(string text, IList<Question> questions) { Texts.Add(text); return Answer(text, questions); }
         }
 
+        // Keys as the hook hands them out: what is not a letter ends or suspends the word.
+        static void TypeAll(Session session, string keys)
+        {
+            foreach (char c in keys)
+                if (Bilingual.IsLatin(c)) session.Letter(c, Alphabet.Unicode);
+                else if (char.IsDigit(c) || c == '@' || c == '_') session.Literal();
+                else if (" ,.;:!?".IndexOf(c) >= 0) session.Commit(c);
+                else session.Settle(c, true);
+        }
         static void Proof()
         {
             // Words that are finished can still be exchanged, and one Backspace takes it back.
@@ -298,6 +346,22 @@ namespace XTyping
             b.Suspects("gọi 0912345678 hoặc an.b@mail.com để sữa nhà http://x.vn/a?b=1", out string masked);
             Eq(Regex.IsMatch(masked, "[0-9]{2}|mail|x\\.vn"), false, "numbers and addresses are hidden: " + masked);
             Eq(masked.Length, "gọi 0912345678 hoặc an.b@mail.com để sữa nhà http://x.vn/a?b=1".Length, "letter by letter");
+            foreach (string pair in (@"tệp C:\Users\Hùng\án đang|tệp ################ đang;mở /home/hung/luong để|mở ################ để;mở @~/.aws/credentials, để|mở ###################, để;" +
+                "gọi 0912\u200D345 để|gọi ######## để;vào congty.vn. Xong!|vào #########. Xong!;gọi 0912 345 678 nhé|gọi #### ### ### nhé;(xem a_b)|(xem ###);Chào anh. Tôi (đang) đi... nhé|Chào anh. Tôi (đang) đi... nhé").Split(';'))
+                Eq(Bilingual.Mask(pair.Split('|')[0]), pair.Split('|')[1], "hidden: " + pair);
+            Eq(Regex.IsMatch(Bilingual.Mask("mail an.b@mail.com đang số1đẹp".Normalize(NormalizationForm.FormD)), "b|com|1"), false, "hidden in other forms of Unicode");
+            foreach (string pair in (@"https://congty.vn/hopdong/nguyen-van-hung ddang suwax nhaf |đang sữa nhà ;C:\Users\Hung ddang suwax nhaf |đang sữa nhà ;hung.tran@gmail.com ddang suwax nhaf |đang sữa nhà ;" +
+                "0912 345 678 ddang suwax nhaf |đang sữa nhà ;0912.nguyenhung ddang nhaf |đang nhà ;xem (hung) ddang nhaf |đang nhà ;chaof banj, tooi ddang |chào bạn, tôi đang ").Split(';'))
+            {
+                var typing = new Session(b);
+                TypeAll(typing, pair.Split('|')[0]);
+                string sent = Bilingual.Mask(typing.Review().Text);
+                Eq(sent.EndsWith(pair.Split('|')[1]) && !Regex.IsMatch(sent.Substring(0, sent.Length - pair.Split('|')[1].Length), @"\p{L}"), true, "typed: " + pair + ": " + sent);
+            }
+            var clicked = new Session(b);
+            clicked.Join("xem https://congty.vn/");
+            TypeAll(clicked, "nguyenhung nhaf ");
+            Eq(clicked.Review().Text, "########## nhà ", "typed on after an address");
             foreach (string clean in new[] { "Hôm nay trời đẹp, chúng tôi đi học về.", "anh Dung ở sông Đuống", "khong co dau gi ca", "zậy hả, gòi nha", "Tôi dùng Excel và AutoCAD mỗi ngày." })
                 Eq(b.Suspects(clean, out _).Count, 0, "not suspect: " + clean);
 
@@ -342,6 +406,11 @@ namespace XTyping
                 Eq(Step("hoj ddang suwax cuwar. "), true, "and is then asked");
                 Eq(asked.Texts.Count, before + 1, "once");
                 asked.Slow = false;
+                // Switched off while the question was on its way.
+                asked.Answer = (text, questions) => { reader.Use(Proofing.Off, null, false, ""); return new Dictionary<int, string> { [0] = "sửa" }; };
+                Step("bacs ddang suwax xe ");
+                Eq(paper.Text, "bác đang sữa xe ", "a late answer changes nothing");
+                reader.Use(Proofing.Model, asked, true, "test");
                 asked.Answer = (text, questions) => throw new AgentException("hỏng", false);
                 Step("em ddang suwax xe ");
                 before = asked.Texts.Count;
@@ -384,12 +453,42 @@ namespace XTyping
                     Eq(body.Contains(Environment.MachineName) || body.Contains(Environment.UserName) || body.Contains(DateTime.Today.ToString("yyyy")), false, "nothing about the computer");
                     Eq(server.Heads[0].StartsWith("POST /report ") && server.Heads[0].Contains("Authorization: Bearer a-token"), true, "token");
                     Eq(File.Exists(words), false, "sent words are deleted");
+                    // Nothing from an address bar or a code editor, and no names.
+                    b.Journal = journal;
+                    var hushed = new Session(b) { Quiet = true };
+                    TypeAll(hushed, "beenhj vieenj nghanhf \b");
+                    TypeAll(new Session(b), "congty/nghanhf ");
+                    journal.Flush(true);
+                    Eq(File.Exists(words), false, "nothing is written down there");
+                    TypeAll(new Session(b), "chij Nguyeetj nghanhf ");
+                    journal.Flush(true);
+                    Eq(File.ReadAllText(words).Contains("nguy") || !File.ReadAllText(words).Contains("\"Before\":\"\""), false, "a name before it is left out");
+                    journal.Use(false, false, server.Url + "/report", "");
+                    journal.Flush(true);
+                    Eq(File.Exists(words), false, "switching off throws away what waited");
+                    journal.Use(false, true, server.Url + "/report", Secret.Lock("a-token", server.Url));
+                    b.Journal = null;
                     journal.Fixed("tu", "bieets", "biết", "");
                     journal.Flush(true);
                     try { journal.Send(); Eq("sent", "refused", "a broken server"); } catch (WebException) { }
                     Eq(File.ReadAllLines(words).Length, 1, "kept until the server takes them");
                     Eq(journal.Send(), 1, "sent the next time");
                 }
+            }
+            // A server that never answers does not keep the window from closing.
+            using (var silent = new Silent(0))
+            {
+                var journal = new Journal(folder, false);
+                journal.Use(true, true, silent.Url, "");
+                journal.Fixed("tu", "bieets", "biết", "");
+                journal.Flush(true);
+                var sending = new Thread(() => { try { journal.Send(); } catch (Exception e) when (e is WebException || e is AgentException || e is IOException) { } }) { IsBackground = true };
+                sending.Start();
+                Thread.Sleep(200);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                journal.Fixed("tu", "bieets", "biết", "");
+                journal.Dispose();
+                Eq(watch.ElapsedMilliseconds < 1000, true, "closing does not wait for the server");
             }
             b.Journal = null;
             Directory.Delete(folder, true);
@@ -409,6 +508,10 @@ namespace XTyping
             {
                 asked.Answer = (text, questions) => questions.Select((q, i) => new { q, i }).Where(x => x.q.Options.Contains("sửa")).ToDictionary(x => x.i, x => "sửa");
                 reader.Use(Proofing.Model, asked, false, "test");
+                asked.Texts.Clear();
+                reader.Improve("Em đang sữa nhà gửi về tran.thi.hue@gmail.com nhé. Xem https://a.vn/hop/dong?x=nguyen đang sữa nhà! Ừ");
+                Eq(asked.Texts.Count, 2, "two sentences with a suspect");
+                Eq(Regex.IsMatch(string.Join(" ", asked.Texts), "tran|hue|gmail|nguyen|dong"), false, "no address is cut open: " + string.Join("|", asked.Texts));
                 Eq(reader.Improve("Tôi đang sữa nhà. Gọi 0912.\r\nTrời đẹp!  "), "Tôi đang sửa nhà. Gọi 0912.\r\nTrời đẹp!  ", "a pasted text");
             }
         }

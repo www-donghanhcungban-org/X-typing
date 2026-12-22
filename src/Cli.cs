@@ -61,7 +61,7 @@ namespace XTyping
                     "--ignore-user-config --ignore-rules --no-subagents " +
                     string.Concat(new[] { "shell_tool", "unified_exec", "apps", "plugins", "hooks", "browser_use", "computer_use", "image_generation", "daemon_auto_start" }
                         .Select(f => "--disable " + f + " ")) + "--output-schema schema.json --color never --json -";
-            string common = "-p --model " + model + " --effort medium --output-format json --tools \"\" --no-session-persistence";
+            string common = "-p --model " + model + " --effort medium --output-format json --tools \"\" --strict-mcp-config --no-session-persistence";
             // A script passes through cmd.exe, which has its own idea of quotes. The rules then go in with the question.
             return script ? common : common + " --system-prompt " + Quoted(Agent.Rules) + " --json-schema " + Quoted(Agent.Schema);
         }
@@ -84,6 +84,8 @@ namespace XTyping
                 UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Folder, RedirectStandardInput = true,
                 RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
             };
+            // cmd.exe would otherwise look in the working folder first.
+            info.EnvironmentVariables["NoDefaultCurrentDirectoryInExePath"] = "1";
             using (var family = new Family())
             using (Process process = Process.Start(info))
             {
@@ -92,13 +94,17 @@ namespace XTyping
                 process.ErrorDataReceived += (s, e) => { lock (complaint) if (e.Data != null && complaint.Length < 4000) complaint.AppendLine(e.Data); };
                 process.BeginErrorReadLine();
                 Task<Reply> reading = Task.Run(() => Follow(process.StandardOutput));
-                try
+                Stream input = process.StandardInput.BaseStream;
+                Task.Run(() =>
                 {
-                    byte[] bytes = Encoding.UTF8.GetBytes(prompt);
-                    process.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
-                    process.StandardInput.Close();
-                }
-                catch (IOException) { /* It ended early; what it said tells why. */ }
+                    try
+                    {
+                        byte[] bytes = Encoding.UTF8.GetBytes(prompt);
+                        input.Write(bytes, 0, bytes.Length);
+                        input.Close();
+                    }
+                    catch (Exception e) when (e is IOException || e is ObjectDisposedException) { /* It ended early; what it said tells why. */ }
+                });
                 if (!reading.Wait(Timeout)) throw new AgentException(tool + " trả lời quá chậm.", false);
                 Reply reply = reading.Result;
                 Used = reply.Used;

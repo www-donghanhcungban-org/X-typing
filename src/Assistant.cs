@@ -125,6 +125,7 @@ namespace XTyping
             }
             provider.SelectedIndexChanged += (s, e) => Picked();
             address.TextChanged += (s, e) => Explain();
+            model.TextChanged += (s, e) => Explain();
             proofing.SelectedIndexChanged += (s, e) =>
             {
                 Explain();
@@ -144,7 +145,8 @@ namespace XTyping
         {
             Provider o = Chosen;
             if (o.Tool != null) return o.Tool == "claude" ? "Anthropic, bằng tài khoản Claude Code đang đăng nhập" : "OpenAI, bằng tài khoản Codex đang đăng nhập";
-            return Agent.IsHere(address.Text) ? null : Uri.TryCreate(address.Text, UriKind.Absolute, out Uri uri) ? uri.Host : "địa chỉ chưa hợp lệ";
+            if (Agent.IsHere(address.Text)) return Agent.Remote(address.Text, model.Text) ? "dịch vụ đám mây đứng sau " + address.Text : null;
+            return Uri.TryCreate(address.Text, UriKind.Absolute, out Uri uri) ? uri.Host : "địa chỉ chưa hợp lệ";
         }
         // A saved key is never shown again, not even as dots: only that there is one.
         string Saved(Provider o) => Secret.Fits(ReadText(KeyName(o)), address.Text) ? ReadText(KeyName(o)) : "";
@@ -159,8 +161,8 @@ namespace XTyping
             keys.Visible = Chosen.Keys != null;
             goes.Text = proofing.SelectedIndex == 0 ? "Đang tắt: không câu nào được soát lại." :
                 proofing.SelectedIndex == 1 ? "Soát bằng thống kê có sẵn trong X-Typing. Không gửi gì ra ngoài." :
-                where == null ? "Mô hình chạy trên máy này. Không gửi gì ra ngoài." :
-                "Câu có từ nghi sai (tối đa 16 từ vừa gõ, số và địa chỉ được che) sẽ được gửi tới " + where + ".";
+                where == null ? "Câu có từ nghi sai chỉ được gửi tới máy chủ trong máy này." :
+                "Câu có từ nghi sai (số và địa chỉ được che) sẽ được gửi tới " + where + ".";
             if (proofing.SelectedIndex != 1 && Chosen.Note.Length > 0) goes.Text = (proofing.SelectedIndex == 0 ? "Đang tắt. " : goes.Text + " ") + Chosen.Note;
         }
         IJudge Judge(Provider o, string url, string name, string locked) => o.Tool != null ? new Cli(o.Tool, Cli.Find(o.Tool), name) : (IJudge)new Agent(o, url, name, locked);
@@ -170,7 +172,7 @@ namespace XTyping
             int mode = Math.Min(2, Math.Max(0, (ReadText("Proofing") + "0")[0] - '0'));
             Provider o = Provider.Named(ReadText("Provider"));
             string url = ReadText("ProviderUrl"), name = ReadText("ProviderModel");
-            proof.Use((Proofing)mode, mode == 2 ? Judge(o, url, name, ReadText(KeyName(o))) : null, o.Tool != null || !Agent.IsHere(url), name);
+            proof.Use((Proofing)mode, mode == 2 ? Judge(o, url, name, ReadText(KeyName(o))) : null, o.Tool != null || Agent.Remote(url, name), name);
         }
         void ApplyReports() => engine.Journal?.Use(ReadSetting("Log", false), ReadSetting("Report", false), ReadText("ReportTo"), ReadText("ReportKey"));
 
@@ -190,7 +192,8 @@ namespace XTyping
             }
             if (proofing.SelectedIndex == 2 && where != null && !Agrees(
                 "Khi có từ nghi sai mà máy không tự quyết được, X-Typing sẽ gửi câu đang gõ tới " + where + ".\n\n" +
-                "Mỗi lần gửi tối đa 16 từ vừa gõ. Số, email và địa chỉ được che. Không gửi từ Terminal, thanh địa chỉ, trình soạn mã và ô mật khẩu. " +
+                "Mỗi lần gửi tối đa 16 từ vừa gõ. Nút “Sửa đoạn đã dán” gửi từng câu có từ nghi sai trong đoạn bạn chọn, tối đa 40 câu mỗi lần bấm.\n\n" +
+                "Số, email, địa chỉ và đường dẫn được che; tên người viết bằng chữ thì không. Không gửi từ Terminal, thanh địa chỉ, trình soạn mã và ô mật khẩu. " +
                 "Bên nhận xử lý theo điều khoản của họ, và mỗi lần hỏi được tính vào tài khoản của bạn.\n\nBật soát lỗi qua dịch vụ này?"))
             { answer.Text = "Chưa bật."; return; }
             SaveText("Provider", o.Name);
@@ -276,25 +279,25 @@ namespace XTyping
         });
 
         // The second half of “Sửa đoạn đã dán”: whole sentences.
-        void ProofreadPad()
+        void ProofreadPad(int start, int length)
         {
-            if (proof == null || !proof.On) return;
-            string before = Pad.Text, readable = Legacy.Decode(before, Pad.Code);
+            if (proof == null || !proof.On || length == 0) return;
+            string all = Pad.Text;
             Alphabet code = Pad.Code;
-            string first = notice.Text;
+            string readable = Legacy.Decode(all.Substring(start, length), code), first = notice.Text;
             notice.Text = "Đang soát từng câu…";
             Task.Run(() =>
             {
-                string after = null, trouble = null;
+                string after = null, trouble = "Đoạn văn đã thay đổi trong lúc soát.";
                 try { after = proof.Improve(readable); }
-                catch (AgentException ex) { trouble = ex.Message; }
+                catch (Exception ex) { trouble = "Không soát được: " + ex.Message; }
                 try
                 {
                     BeginInvoke(new Action(() =>
                     {
-                        if (after == null || Pad.Text != before || Pad.Code != code) { notice.Text = trouble ?? "Đoạn văn đã thay đổi trong lúc soát."; return; }
+                        if (after == null || Pad.Text != all || Pad.Code != code) { notice.Text = trouble; return; }
                         if (after == readable) { notice.Text = first; return; }
-                        Pad.SelectAll();
+                        Pad.Select(start, length);
                         Pad.SelectedText = Legacy.Encode(after, code);
                         notice.Text = "Đã soát từng câu. Nhấn Ctrl+Z để hoàn tác.";
                     }));

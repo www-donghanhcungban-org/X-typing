@@ -34,6 +34,7 @@ namespace XTyping
         // The word before this one, and how much the line reads as English so far: how much surer
         // a Vietnamese correction must be.
         public string Previous => previous.ToLowerInvariant();
+        public string Preceding => previous;
         public double English => glue > 0 ? 20 : english ? 6 : 0;
         // The word before this one was replaced.
         public void Follow(string shown) => previous = shown;

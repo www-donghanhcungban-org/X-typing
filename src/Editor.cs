@@ -99,6 +99,7 @@ namespace XTyping
                 string text = Text;
                 int caret = Math.Min(SelectionStart, text.Length), from = Math.Max(0, caret - 40);
                 sentence.Seed((from > 0 ? "\uFFFF" : "") + text.Substring(from, caret - from));
+                session.Join(text.Substring(from, caret - from));
             }
             if (!session.Active && !session.Literally && SelectionLength == 0 && Code == Alphabet.Unicode &&
                 "sfrxjzwaeod".IndexOf(char.ToLowerInvariant(key)) >= 0) Reopen(key);

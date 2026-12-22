@@ -92,24 +92,40 @@ namespace XTyping
             return costs.ToArray();
         });
 
-        // Everything suspect in a text. masked is the same text with addresses and numbers blotted
-        // out, letter by letter: they say nothing about spelling and may be private.
+        // Numbers, addresses, paths and names of files: anything between two spaces with a digit, a dot
+        // inside or one of the characters that only those have. They say nothing about spelling.
+        static readonly Regex Runs = new Regex(@"\S+", RegexOptions.Compiled);
+        static readonly Regex Private = new Regex(@"[\p{N}@/\\_=&%#~+\u200B-\u200F\u2060\uFEFF]|[\p{L}\p{M}]\.[\p{L}]", RegexOptions.Compiled);
+        static readonly Regex Pieces = new Regex(@"\p{L}[\p{L}\p{M}]*", RegexOptions.Compiled);
+        // Whether such a run goes on when the next letter is typed.
+        internal static bool Joined(string before)
+        {
+            string run = Regex.Match(before ?? "", @"\S*\z").Value;
+            return Private.IsMatch(run) || Regex.IsMatch(run, @"[\p{L}\p{M}]\.\z");
+        }
+        // The same text with these blotted out, letter by letter.
+        internal static string Mask(string text) => Runs.Replace(text, m =>
+        {
+            if (!Private.IsMatch(m.Value)) return m.Value;
+            int end = m.Length;
+            while (end > 0 && ".,;:!?)]}\"'”’»…".IndexOf(m.Value[end - 1]) >= 0) end--;
+            return new string('#', end) + m.Value.Substring(end);
+        });
+
+        // Everything suspect in a text. masked is what may leave this computer.
         internal List<Suspect> Suspects(string text, out string masked)
         {
-            var hidden = new StringBuilder(text);
+            masked = Mask(text);
             var words = new List<string>();
             var places = new List<Match>();
             int end = 0;
-            foreach (Match m in Tokens.Matches(text))
+            foreach (Match m in Pieces.Matches(masked))
             {
-                if (words.Count > 0 && text.Substring(end, m.Index - end).Any(c => c != ' ')) { words.Add(null); places.Add(null); }
-                bool word = m.Value.All(c => char.IsLetter(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark);
-                if (!word) for (int i = m.Index; i < m.Index + m.Length; i++) hidden[i] = '#';
-                words.Add(word ? m.Value.Normalize() : null);
+                if (words.Count > 0 && masked.Substring(end, m.Index - end).Any(c => c != ' ')) { words.Add(null); places.Add(null); }
+                words.Add(m.Value.Normalize());
                 places.Add(m);
                 end = m.Index + m.Length;
             }
-            masked = hidden.ToString();
             List<Suspect> found = Suspects(words);
             foreach (Suspect s in found)
             {

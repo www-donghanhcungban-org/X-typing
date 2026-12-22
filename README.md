@@ -129,9 +129,9 @@ Trong **Chuyển mã**, dán văn bản, kiểm tra nguồn được nhận di�
 
 Không lưu lịch sử gõ, không huấn luyện từ nội dung. Mặc định không gửi văn bản qua mạng. Ba việc sau tắt sẵn, mỗi việc bật riêng:
 
-- **Hỏi AI bên ngoài**: câu có từ nghi sai, tối đa 16 từ vừa gõ, được gửi tới bên bạn chọn. Số, email và địa chỉ được che bằng `#`. Tên người viết bằng chữ vẫn nằm trong câu. Bên nhận xử lý theo điều khoản của họ. Chọn mô hình trong máy thì không gửi gì.
-- **Nhật ký**: `%LOCALAPPDATA%\X-Typing\corrections.jsonl`, chỉ có từ sai, từ đúng, từ đứng trước, cách sửa, ngày và việc bạn có lấy lại không.
-- **Gửi về máy chủ**: các cặp từ như trên kèm số lần và phiên bản, tới địa chỉ bạn nhập. Không có tên người dùng, tên máy hay câu văn.
+- **Hỏi AI bên ngoài**: câu có từ nghi sai, tối đa 16 từ vừa gõ, được gửi tới bên bạn chọn. Nút **Sửa đoạn đã dán** gửi từng câu có từ nghi sai trong đoạn bạn chọn, tối đa 40 câu mỗi lần bấm. Số, email, địa chỉ và đường dẫn được che bằng `#`. Tên người viết bằng chữ vẫn nằm trong câu. Bên nhận xử lý theo điều khoản của họ. Chọn mô hình trong máy thì không gửi gì.
+- **Nhật ký**: `%LOCALAPPDATA%\X-Typing\corrections.jsonl`, chỉ có từ sai, từ đúng, từ đứng trước, cách sửa, ngày và việc bạn có lấy lại không. Từ viết hoa không được ghi vì có thể là tên riêng. Từ gõ ở Terminal, thanh địa chỉ, trình soạn mã và chế độ gõ trực tiếp không được ghi.
+- **Gửi về máy chủ**: các cặp từ như trên kèm số lần và phiên bản, tới địa chỉ bạn nhập. Từ chờ gửi nằm ở `unsent.jsonl` cùng thư mục, bị xóa khi gửi xong, khi tắt hoặc khi đổi máy chủ. Không có tên người dùng, tên máy hay câu văn.
 
 **Khóa API**: X-Typing không lưu khóa gốc. Khóa được Windows mã hóa bằng DPAPI cho tài khoản Windows hiện tại, gắn với đúng máy chủ đã nhập, chỉ giải mã lúc gọi và không hiện lại. DPAPI không chống được phần mềm chạy bằng chính tài khoản đó: máy có mã độc thì khóa không an toàn. Nên tạo khóa riêng, đặt giới hạn chi tiêu và thu hồi khi nghi bị lộ.
 
