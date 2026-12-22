@@ -1,5 +1,6 @@
 using System.Linq;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Automation;
 using System.Windows.Forms;
@@ -58,6 +59,39 @@ namespace XTyping
         internal static bool CapsLock() => (GetKeyState(20) & 1) != 0;
         internal bool Ready => current != null;
         internal bool ProbeBrowser() => Inspect(true) != null;
+        // Follows the focus for so many seconds as the application does, but without any keyboard hook, and
+        // counts how often UI Automation was asked. Every five seconds something pretends to be a click.
+        internal static void Observe(int seconds)
+        {
+            var adapter = new WindowsInput(new Bilingual());
+            int events = 0;
+            WindowEvent count = (hook,what,window,item,child,thread,time) => { events++; adapter.RequestInspection(); };
+            IntPtr focus = SetWinEventHook(0x8005,0x8005,IntPtr.Zero,count,0,0,2);
+            int id = Interlocked.Increment(ref adapter.generation);
+            var watch = new Thread(() => adapter.Watch(id)) { IsBackground = true };
+            watch.SetApartmentState(ApartmentState.MTA);
+            watch.Start();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            int last = 0;
+            for (int part = 1; part <= 6; part++)
+            {
+                bool clicked = false;
+                while (clock.Elapsed.TotalSeconds < seconds * part / 6.0)
+                {
+                    System.Windows.Forms.Application.DoEvents();
+                    if ((int)clock.Elapsed.TotalSeconds % 5 != 0) clicked = false;
+                    else if (!clicked) { clicked = true; adapter.RequestInspection(); }
+                    Thread.Sleep(10);
+                }
+                using (var self = System.Diagnostics.Process.GetCurrentProcess())
+                    Console.WriteLine("{0,4:0} s  {1:0.0} inspections a second  private {2:0.0} MB  focus events {3}  field {4}  idle {5} ms",clock.Elapsed.TotalSeconds,
+                        (adapter.inspections - last) * 6.0 / seconds,self.PrivateMemorySize64 / 1048576.0,events,adapter.current != null,(uint)Environment.TickCount - LastInputTime());
+                last = adapter.inspections;
+            }
+            Interlocked.Increment(ref adapter.generation);
+            if (focus != IntPtr.Zero) UnhookWinEvent(focus);
+            GC.KeepAlive(count);
+        }
         // Repeats the focus inspection on whatever has the focus. Reads only, sends nothing.
         internal static void Soak(int rounds,int part)
         {

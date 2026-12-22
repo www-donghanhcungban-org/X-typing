@@ -69,6 +69,10 @@ namespace XTyping
         [StructLayout(LayoutKind.Sequential)]
         struct LastInput { public uint Size, Time; }
         [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput info);
+        delegate void WindowEvent(IntPtr hook, uint what, IntPtr window, int item, int child, uint thread, uint time);
+        [DllImport("user32.dll")]
+        static extern IntPtr SetWinEventHook(uint first, uint last, IntPtr module, WindowEvent callback, uint process, uint thread, uint flags);
+        [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         static extern short VkKeyScanEx(char key, IntPtr layout);
 
@@ -85,6 +89,7 @@ namespace XTyping
             public int[] Identity;
         }
         readonly Callback keyboard, mouse;
+        readonly WindowEvent focusMoved;
         IntPtr keyboardHandle, mouseHandle;
         Thread hooks;
         uint hooksId;
@@ -94,8 +99,11 @@ namespace XTyping
         volatile Field current;
         int epoch, generation;
         readonly object wake = new object();
+        // When something last happened that may have moved the focus or the caret.
+        int moved = Environment.TickCount;
         void RequestInspection()
         {
+            Volatile.Write(ref moved,Environment.TickCount);
             if (!Monitor.TryEnter(wake)) return;
             try { Monitor.PulseAll(wake); }
             finally { Monitor.Exit(wake); }
@@ -123,7 +131,11 @@ namespace XTyping
             session = new Session(engine);
             keyboard = HandleKey;
             mouse = HandleMouse;
+            focusMoved = (hook,what,window,item,child,thread,time) => RequestInspection();
         }
+        // Applications tell when the focus moves inside them, also when nobody pressed a key. This arrives
+        // as a message on the calling thread. Without it Watch only notices a little later.
+        IntPtr ListenForFocus() => SetWinEventHook(0x8005,0x8005,IntPtr.Zero,focusMoved,0,0,2);
 
         public void Start()
         {
@@ -161,11 +173,13 @@ namespace XTyping
             }
             mouseHandle = pointer;
             keyboardHandle = keys;
+            IntPtr focus = ListenForFocus();
             ready.Set();
             while (GetMessage(out Message message,IntPtr.Zero,0,0) > 0)
                 if (message.Id == Job) RunJobs();
             UnhookWindowsHookEx(keys);
             UnhookWindowsHookEx(pointer);
+            if (focus != IntPtr.Zero) UnhookWinEvent(focus);
         }
         // Safe from any thread: the next key sees a new epoch and forgets the word.
         public void Reset()
@@ -438,10 +452,17 @@ namespace XTyping
             var info = new LastInput { Size = (uint)Marshal.SizeOf(typeof(LastInput)) };
             return GetLastInputInfo(ref info) ? info.Time : (uint)Environment.TickCount;
         }
-        // Every UI Automation query costs time and leaves a little native memory behind,
-        // so an untouched computer is only checked now and then.
-        internal static bool Quiet(uint now,uint input,uint inspected) =>
-            unchecked(now - input) > 1500 && unchecked((int)(inspected - input)) > 1500 && unchecked(now - inspected) < 500;
+        // Every UI Automation query costs time and leaves some 300 to 500 bytes of native memory behind for
+        // good, whichever interface asks. So the field is only inspected all the time for a second after
+        // something that may have moved the focus. Otherwise an answer stays good for so many milliseconds,
+        // in case an application did not tell; keys are refused when it is older than 600.
+        internal static int GoodFor(uint now,uint input,uint moved) =>
+            unchecked((int)(now - moved)) < 1000 ? 0 : unchecked((int)(now - input)) < 1500 ? 250 : 500;
+        // Keys that only add to the text where the caret is, or erase there.
+        internal static bool OnlyTypes(int vk,bool combined) =>
+            !combined && (vk == 8 || vk == 32 || (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) || (vk >= 0x60 && vk <= 0x6F) ||
+            (vk >= 0xBA && vk <= 0xC0) || (vk >= 0xDB && vk <= 0xDF) || vk == 0xE2 || vk == 16 || vk == 20 || vk == 0xA0 || vk == 0xA1);
+        int inspections; // for the soak test
         void Watch(int id)
         {
             uint inspected = 0;
@@ -452,8 +473,9 @@ namespace XTyping
                 int before = Volatile.Read(ref epoch);
                 IntPtr window = GetForegroundWindow(), focus = Focus(GetWindowThreadProcessId(window,out _));
                 uint now = (uint)Environment.TickCount;
-                if (before == inspectedEpoch && window == inspectedWindow && focus == inspectedFocus &&
-                    Quiet(now,LastInputTime(),inspected))
+                bool still = before == inspectedEpoch && window == inspectedWindow && focus == inspectedFocus;
+                if (!still) Volatile.Write(ref moved,(int)now);
+                else if (unchecked(now - inspected) < GoodFor(now,LastInputTime(),(uint)Volatile.Read(ref moved)))
                 {
                     Field same = current;
                     if (same != null) same.Timestamp = (int)now;
@@ -465,6 +487,7 @@ namespace XTyping
                 inspectedWindow = window;
                 inspectedFocus = focus;
                 Field next = null;
+                inspections++;
                 try { next = engine.Vietnamese ? Inspect(true) : null; }
                 catch (Exception) { /* Provider closed, unsupported, or denied. Pass through. */ }
                 if (Volatile.Read(ref generation) != id) return;
@@ -761,6 +784,7 @@ namespace XTyping
                 if (n >= 0 && (message.ToInt32() == 0x100 || message.ToInt32() == 0x104))
                 {
                     bool own = Marshal.ReadIntPtr(data, 16).ToInt64() == (long)Own.ToUInt64();
+                    if (!own && !OnlyTypes(Marshal.ReadInt32(data),Down(17) || Down(18) || Down(91) || Down(92))) RequestInspection();
                     if ((Marshal.ReadInt32(data, 8) & 0x10) == 0 || (AcceptSimulated && !own))
                     {
                         if (ProcessKey(Marshal.ReadInt32(data),Marshal.ReadInt32(data,4),(Marshal.ReadInt32(data,8) & 1) != 0))

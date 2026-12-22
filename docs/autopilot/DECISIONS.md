@@ -106,3 +106,10 @@
 - Chọn: Chỉ sau dấu cách hoặc xuống dòng, vì hue. có thể thành hue.tran@…; từ sát dấu câu mà chưa có dấu cách thì chờ
 - Lý do (tiêu chí chất lượng cuối): Ngay sau dấu chấm chưa thể biết là hết câu hay giữa địa chỉ email; bản cũ đã gửi phần đầu email. Đổi lại sửa được 660 lỗi thay vì 698 trên 236.220 từ, không hỏng thêm từ đúng. Phần chữ từ dấu cách gần nhất được nhớ nguyên văn thay cho hai cờ, nên mọi đường xóa danh sách từ đều giữ được nó
 - Đường lùi: Bỏ điều kiện starts[i] > end trong Session.Review (src/Bilingual.cs)
+
+### D-018 · 2026-12-22T23:04:43+00:00 · Làm sao để bộ nhớ không tăng dần vì UI Automation
+
+- Phương án: (1) Nghe sự kiện đổi tiêu điểm của Windows, hỏi dày một giây sau khi có gì đó đổi, còn lại 2 đến 4 lần mỗi giây · (2) Dò trong một tiến trình phụ và khởi động lại nó mỗi giờ · (3) Gọi thẳng giao diện COM thay cho lớp bọc của .NET
+- Chọn: Nghe sự kiện đổi tiêu điểm của Windows, hỏi dày một giây sau khi có gì đó đổi, còn lại 2 đến 4 lần mỗi giây
+- Lý do (tiêu chí chất lượng cuối): Mỗi lần hỏi để lại 300 đến 500 byte dù gọi cách nào (đo COM, dọn rác, đổi luồng), nên phải hỏi ít đi. Sự kiện còn báo đổi ô nhanh hơn dò định kỳ. Tiến trình phụ thêm độ trễ và một chỗ hỏng mới
+- Đường lùi: Cho WindowsInput.GoodFor luôn trả 0 và bỏ ListenForFocus

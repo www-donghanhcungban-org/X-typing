@@ -465,11 +465,16 @@ namespace XTyping
             Eq(WindowsInput.Typed(0xC0,true,Uk),'@',"British at sign");
             foreach (int vk in new[] { 9, 13, 32, 57, 0xBD, 0xDE, 0xE2 }) Eq(WindowsInput.EndsWord(vk),true,"ends a word " + vk);
             foreach (int vk in new[] { 8, 27, 37, 46, 65, 0x70 }) Eq(WindowsInput.EndsWord(vk),false,"does not end a word " + vk);
-            Eq(WindowsInput.Quiet(10000,2000,9800),true,"idle computer");
-            Eq(WindowsInput.Quiet(10000,2000,9400),false,"idle but due");
-            Eq(WindowsInput.Quiet(10000,9900,9950),false,"typing");
-            Eq(WindowsInput.Quiet(10000,8000,8100),false,"a page may still be loading when last inspected");
-            Eq(WindowsInput.Quiet(100,unchecked((uint)-3000),50),true,"clock wrap");
+            Eq(WindowsInput.GoodFor(10000,2000,1000),500,"idle computer");
+            Eq(WindowsInput.GoodFor(10000,9900,1000),250,"typing");
+            Eq(WindowsInput.GoodFor(10000,9900,9100),0,"right after a click or Tab");
+            Eq(WindowsInput.GoodFor(10000,10001,1000),250,"a key in between");
+            Eq(WindowsInput.GoodFor(10000,2000,10001),0,"the focus moved in between");
+            Eq(WindowsInput.GoodFor(100,unchecked((uint)-3000),unchecked((uint)-3000)),500,"clock wrap");
+            Eq(WindowsInput.GoodFor(100,50,unchecked((uint)-500)),0,"clock wrap, focus moved");
+            foreach (int vk in new[] { 65, 90, 48, 32, 8, 0xBE, 0x6F, 16, 0xA1, 20 }) Eq(WindowsInput.OnlyTypes(vk,false),true,"stays in the field " + vk);
+            foreach (int vk in new[] { 9, 13, 27, 37, 40, 33, 0x71, 46, 17, 0x5B }) Eq(WindowsInput.OnlyTypes(vk,false),false,"may leave the field " + vk);
+            Eq(WindowsInput.OnlyTypes(76,true),false,"Ctrl+L may leave the field");
             Eq(WindowsInput.IsTerminal("CASCADIA_HOSTING_WINDOW_CLASS"),true,"Windows Terminal");
             Eq(WindowsInput.IsTerminal("ConsoleWindowClass"),true,"cmd");
             Eq(WindowsInput.IsTerminal("Chrome_WidgetWin_1"),false,"Electron");
@@ -643,6 +648,7 @@ namespace XTyping
         public static int Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
+            if (args.Length == 2 && args[0] == "Watch") { WindowsInput.Observe(int.Parse(args[1])); return 0; }
             if (args.Length == 3 && args[0] == "Soak") { WindowsInput.Soak(int.Parse(args[1]),int.Parse(args[2])); return 0; }
             if (args.Length == 3 && args[0] == "Fuzz") return Fuzz(int.Parse(args[1]),int.Parse(args[2])) == 0 ? 0 : 1;
             if (args.Length == 2 && args[0] == "Text") { Text(args[1]); return 0; }
