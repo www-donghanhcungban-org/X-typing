@@ -69,12 +69,14 @@ namespace XTyping
         // iOS, kW, eSIM: one small letter and then only capitals.
         static bool Unit(string raw)
         {
-            if (raw.Length < 2 || !char.IsLower(raw[0])) return false;
+            if (raw.Length < 2 || raw.Length > 4 || !char.IsLower(raw[0])) return false;
             for (int i = 1; i < raw.Length; i++) if (!char.IsUpper(raw[i])) return false;
             return true;
         }
         // Right before an apostrophe (hasn't, here's) the word is English even if it has a Vietnamese twin.
-        public static bool Contracted(string raw) => Foreign.Contains(raw) || Shared.Contains(raw);
+        // Few words only: the apostrophe may also close a quotation, 'cháo'.
+        static readonly HashSet<string> Stems = Telex.Words("hasn here there how who");
+        public static bool Contracted(string raw) => Stems.Contains(raw);
         static Bilingual()
         {
             Shared.UnionWith(new[] { "hasn", "quest", "var", "trans", "mono", "ups", "max", "docs" });

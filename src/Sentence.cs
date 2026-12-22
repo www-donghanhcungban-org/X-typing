@@ -14,7 +14,7 @@ namespace XTyping
         const int Limit = 80;
         // A full stop after these does not end a sentence.
         static readonly HashSet<string> Abbreviations = Telex.Words(
-            "vd vv tr sđt đt đc nxb tel fax etc vs cf approx no fig vol pp ed eds mr mrs ms dr prof st ave inc ltd co corp jr sr " +
+            "bs ks ths ts tp gs pgs tt cty ct nv vd vv tr sđt đt đc nxb tel fax etc vs cf approx no fig vol pp ed eds mr mrs ms dr prof st ave inc ltd co corp jr sr " +
             "ví.dụ e.g i.e a.m p.m");
         static readonly Regex Initials = new Regex(@"^\p{L}(\.\p{L})*$");
         readonly StringBuilder before = new StringBuilder().Append(Unknown);
@@ -33,6 +33,10 @@ namespace XTyping
             if (text == null) before.Append(Unknown); else before.Append(text);
             raised = declined = false;
         }
+        // nam123, ten@, https: a name or an address, not the first word of a sentence.
+        // c is the character that follows the word.
+        public bool Unwanted(char c, bool address) => raised &&
+            (c == '@' || c == '_' || char.IsDigit(c) || ((c == ':' || c == '.') && address));
         // Call for every letter typed; true when it should be a capital.
         public bool Letter(char c, bool wordStarts)
         {
@@ -57,6 +61,7 @@ namespace XTyping
         }
         // Inside a word one Backspace may undo a mark instead of a letter, so the
         // letters are only dropped once the whole word is gone.
+        // wordAfter: some of its letters are still there, whether or not they can be composed.
         public void Erase(bool wordBefore, bool wordAfter)
         {
             if (wordBefore && wordAfter) return;

@@ -16,12 +16,12 @@ namespace XTyping
             "i'll we're you're he's she's isn aren doesn didn wasn weren couldn wouldn shouldn");
         // With a capital these begin an English sentence far more often than Hơ, Ì, Ò, Nơ, Í, Hí or Sê.
         static readonly HashSet<string> Openers = new HashSet<string> { "How", "If", "Of", "Now", "Is", "His", "See" };
-        // Words of both languages whose Vietnamese twin is rare: English after an English word.
-        static readonly HashSet<string> Weak = Telex.Words(
-            "of if is now how his us has see seen list lists box rest low air sir docs bits sets lots hits tree beer dust toast beef " +
-            "chaos vast nest zoo runs cans vest boost tax bar bars");
+        // English after an English word: function words and names of products whose Vietnamese twin
+        // (ò, ì, í, nơ, hơ, hí, ú, há, sê, sên, dóc, bõ, ải) hardly ever follows one. A food or a
+        // thing does not belong here: ship cháo, phone bể.
+        static readonly HashSet<string> Weak = Telex.Words("of if is now how his us has see seen docs box air");
         // English only when a word of Glue was seen as well.
-        static readonly HashSet<string> Soft = Telex.Words("this last lost as too");
+        static readonly HashSet<string> Soft = Telex.Words("this last lost as too list lists rest low sir sets lots");
         static readonly HashSet<string> Pairs = Telex.Words("pro+max xe+bus trạm+bus tuyến+bus bến+bus vé+bus");
         int glue, distance;
         bool english;
@@ -42,8 +42,9 @@ namespace XTyping
             if (!ascii && Telex.Valid(shown)) { Forget(); previous = shown; return; }
             if (Glue.Contains(shown)) glue++;
             // "to", "in" and "can" exist in both languages and say nothing.
+            // Vietnamese chat drops vowels: ko, dc, trc, bn are not English.
             english = ascii && shown.Length > 1 && (shown != keys || Bilingual.IsForeign(shown) ||
-                Bilingual.Shared.Contains(shown) || !Telex.Valid(shown));
+                Bilingual.Shared.Contains(shown) || (shown.Length > 2 && shown.Any(Telex.IsVowel) && !Telex.Valid(shown)));
             distance = english || Glue.Contains(shown) ? 0 : distance + 1;
             if (distance > 5) Forget();
             previous = shown;
@@ -51,10 +52,11 @@ namespace XTyping
 
         // Whether keys that also spell a Vietnamese word are the English one here.
         // late: they put a mark later than usual (there for thể, these for thế).
-        public bool Reads(string keys, bool late)
+        // raised: the capital was added here, so it proves nothing about the sentence.
+        public bool Reads(string keys, bool late, bool raised)
         {
             if (Pairs.Contains(previous + "+" + keys)) return true;
-            if (Weak.Contains(keys)) return glue > 0 || english || Openers.Contains(keys);
+            if (Weak.Contains(keys)) return glue > 0 || english || (!raised && Openers.Contains(keys));
             return glue > 1 || (glue > 0 && (late || Soft.Contains(keys)));
         }
     }

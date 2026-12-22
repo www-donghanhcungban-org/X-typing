@@ -91,8 +91,12 @@ namespace XTyping
             }
             if (word.Length > 1 && word == word.ToUpperInvariant()) tone = tone.ToUpperInvariant();
             // A literal oo (xoong) is typed as ooo, and a foreign word as itself.
-            foreach (string raw in new[] { keys + tone,
-                Regex.Replace(keys.ToString(), "oo", "ooo", RegexOptions.IgnoreCase) + tone, word })
+            // Són and sôn: "sons" and "soon" are English, "sosn" and "sono" are not.
+            string plain = keys.ToString(), late = Regex.Replace(plain, "aa|ee|oo", m => m.Value.Substring(1), RegexOptions.IgnoreCase);
+            Match pair2 = Regex.Match(plain, "aa|ee|oo", RegexOptions.IgnoreCase);
+            foreach (string raw in new[] { plain + tone, Regex.Replace(plain, "oo", "ooo", RegexOptions.IgnoreCase) + tone, word,
+                Regex.Replace(plain, "([aeiouyw]+)([^aeiouyw]+)$", m => m.Groups[1].Value + tone + m.Groups[2].Value, RegexOptions.IgnoreCase),
+                late + (pair2.Success ? pair2.Value.Substring(1) : "") + tone })
                 if (raw.Length <= 24 && Ascii.IsMatch(raw) && Reads(raw, word)) return raw;
             return null;
         }
@@ -125,6 +129,7 @@ namespace XTyping
             public string Raw, Shown, Text; // Text is Shown in Unicode
             public Alphabet Code;
             public int Gap; // separators typed after the word
+            public Context Before; // what was known before this word
         }
         readonly Bilingual engine;
         readonly List<Past> past = new List<Past>();
@@ -132,6 +137,7 @@ namespace XTyping
         string raw = "", shown = "", screen = ""; // screen is shown in Unicode
         bool alternate, passthrough, resumed;
         bool plain; // what is left of an English word after Backspace: no marks until it is gone
+        bool raised; // the first letter became a capital by itself
         bool recased; // Lower changed raw but not yet the screen
         bool verbatim = true; // raw is really what the user typed, not keys found by Spell
         // The last automatic correction, so one Backspace can take it back.
@@ -153,7 +159,7 @@ namespace XTyping
         void Clear()
         {
             raw = shown = screen = "";
-            alternate = resumed = recased = plain = false;
+            alternate = resumed = recased = plain = raised = false;
             verbatim = true;
             typed = corrected = null;
         }
@@ -184,9 +190,12 @@ namespace XTyping
             shown = last.Shown;
             screen = last.Text;
             alphabet = last.Code;
+            context = last.Before;
             resumed = true;
             verbatim = raw == screen;
         }
+        // Backspace left letters of a word that can no longer be composed.
+        public bool Stranded { get; private set; }
         // Backspace always removes the last letter on screen, never a mark alone.
         // Null lets the application delete it itself.
         Edit Erase()
@@ -209,7 +218,11 @@ namespace XTyping
                     keys = engine.Spell(target);
                     verbatim = keys == target;
                 }
-                if (keys == null) Reset();
+                if (keys == null)
+                {
+                    Reset();
+                    Stranded = true;
+                }
                 else
                 {
                     raw = keys;
@@ -236,17 +249,17 @@ namespace XTyping
                 }
             return null;
         }
-        void Remember(string keys, string word, string unicode)
+        void Remember(string keys, string word, string unicode, Context before)
         {
             // A dictionary abbreviation must not come back over the word it became.
             if (engine.IsRule(keys) || engine.Choose(keys) != unicode) keys = engine.Spell(unicode);
             if (keys == null) { past.Clear(); return; }
             if (past.Count == 16) past.RemoveAt(0);
-            past.Add(new Past { Raw = keys, Shown = word, Text = unicode, Code = alphabet, Gap = 1 });
+            past.Add(new Past { Raw = keys, Shown = word, Text = unicode, Code = alphabet, Gap = 1, Before = before });
         }
         string Result()
         {
-            string best = plain || engine.Ambiguous(raw, out bool late) && context.Reads(raw, late) ? raw : engine.Choose(raw);
+            string best = plain || engine.Ambiguous(raw, out bool late) && context.Reads(raw, late, raised) ? raw : engine.Choose(raw);
             return !alternate ? best : best == raw ? Telex.Compose(raw, engine.Modern) : raw;
         }
         Edit Update()
@@ -257,10 +270,14 @@ namespace XTyping
             shown = next;
             return changes;
         }
-        public Edit Letter(char c, Alphabet target)
+        public Edit Letter(char c, Alphabet target, bool capital = false)
         {
             if (passthrough) return null;
-            if (!Active) alphabet = target;
+            if (!Active)
+            {
+                alphabet = target;
+                raised = capital;
+            }
             typed = corrected = null;
             if (raw.Length >= 24)
             {
@@ -274,6 +291,7 @@ namespace XTyping
         }
         public Edit Backspace()
         {
+            Stranded = false;
             if (!Active)
             {
                 if (corrected != null)
@@ -351,6 +369,7 @@ namespace XTyping
             }
             // A full stop may sit inside an address, and a reopened word was edited on
             // purpose: only the typed keys may come back there, never a guess.
+            Context earlier = context.Copy();
             string fix = alternate || plain || !verbatim ? null : engine.Correct(raw);
             if (fix == null || (fix != raw && (resumed || separator == '.')))
             {
@@ -361,7 +380,7 @@ namespace XTyping
                     Reset();
                     return lower;
                 }
-                Remember(raw, shown, screen);
+                Remember(raw, shown, screen, earlier);
                 Clear();
                 return null;
             }
@@ -370,7 +389,7 @@ namespace XTyping
             // Raw keys given back are what the user typed: there is nothing to undo.
             bool restored = fix == raw;
             context.Add(raw, fix);
-            Remember(raw, word, fix);
+            Remember(raw, word, fix, earlier);
             Clear();
             if (!restored)
             {

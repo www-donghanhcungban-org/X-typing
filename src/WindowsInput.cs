@@ -391,7 +391,8 @@ namespace XTyping
                             writableText = false.Equals(locked);
                             // An empty one-line box may want a name or a code, so only documents
                             // and multi-line boxes are read, and only before typing starts.
-                            if (allowDirect && Volatile.Read(ref composingEpoch) != version && (type == ControlType.Document || chat ||
+                            // In Explorer they rename a file.
+                            if (allowDirect && Volatile.Read(ref composingEpoch) != version && cls != "CabinetWClass" && cls != "Progman" && cls != "WorkerW" && (type == ControlType.Document || chat ||
                                 (NativeEditor(ClassOf(focus)) && (GetWindowLong(focus,-16) & 4) != 0))) before = TextBefore(ranges[0]);
                             if (!direct) font = ranges[0].GetAttributeValue(TextPattern.FontNameAttribute) as string;
                         }
@@ -616,7 +617,7 @@ namespace XTyping
             "Code", "Code - Insiders", "VSCodium", "Cursor", "Windsurf", "Trae", "Kiro", "Antigravity", "devenv", "idea64", "pycharm64",
             "webstorm64", "phpstorm64", "rider64", "clion64", "goland64", "rubymine64", "datagrip64", "studio64", "fleet", "zed",
             "sublime_text", "notepad++", "atom", "eclipse", "netbeans64", "gvim", "emacs", "Ssms", "azuredatastudio", "dbeaver",
-            "pgAdmin4", "powershell_ise", "VBE7", "putty", "mintty", "WezTerm-gui", "alacritty", "acad", "SQLyog", "Postman" };
+            "pgAdmin4", "powershell_ise", "VBE7", "putty", "mintty", "WezTerm-gui", "alacritty", "Hyper", "Tabby", "Termius", "Warp", "MobaXterm", "ConEmu", "ConEmu64", "SecureCRT", "kitty", "Xshell", "acad", "SQLyog", "Postman" };
         internal static bool IsCodeEditor(string process) => CodeEditors.Contains(process ?? "");
         // The character a key types, among those that matter after a word. The layout
         // decides, not the position of the key on a US keyboard.
@@ -643,7 +644,8 @@ namespace XTyping
             if (now != composingEpoch) { session.Reset(); composingEpoch = now; placed = false; }
             var requested = Volatile.Read(ref manual);
             if (requested != null && GetForegroundWindow() != requested.Window) { CancelDirect(); return false; }
-            Field from = vk == 13 && sentence.Prose ? current : null;
+            // Enter again on an empty line is still the end of a line of text.
+            Field from = vk == 13 && (sentence.Prose || (line != null && lineEpoch == now)) ? current : null;
             bool handled = Compose(vk,scan,extended,requested != null);
             if (vk == 9 || vk == 13 || vk == 27)
             {
@@ -662,6 +664,8 @@ namespace XTyping
             session.Reset();
             sentence.Forget();
             line = null;
+            // This key may have moved the caret or typed a letter: what was read before it is stale.
+            placed = true;
         }
         bool Compose(int vk,int scan,bool extended,bool direct)
         {
@@ -690,7 +694,9 @@ namespace XTyping
                 placed = true;
                 bool newLine = line != null && lineEpoch == c.Epoch && line.Window == c.Window && line.Focus == c.Focus &&
                     SameIdentity(line.Identity,c.Identity);
-                sentence.Seed(c.Before ?? (newLine ? "" : null));
+                // Enter may also have picked a suggestion or started a search. Then the text
+                // goes on, usually with a space.
+                sentence.Seed(c.Before ?? (newLine && vk >= 65 && vk <= 90 ? "" : null));
                 line = null;
             }
             bool shift = Down(16), active = session.Active;
@@ -701,7 +707,7 @@ namespace XTyping
                 Edit erase = session.Backspace();
                 // Left to the application, the key would only clear the suggested text.
                 if (erase == null && known && Suggesting(c)) erase = new Edit { Remove = 1, Insert = "" };
-                sentence.Erase(active,session.Active);
+                sentence.Erase(active,session.Active || session.Stranded);
                 return Emit(erase, c);
             }
             if (vk >= 65 && vk <= 90)
@@ -710,12 +716,12 @@ namespace XTyping
                 char pressed = (char)(upper ? vk : vk + 32), key = pressed;
                 if (sentence.Letter(pressed,!active) && engine.Capitals && !c.Plain && !session.Literally) key = char.ToUpperInvariant(key);
                 if (sentence.Raised && session.Camel(pressed)) session.Lower();
-                var delta = session.Letter(key, Target == Alphabet.Auto ? c.Encoding : Target);
+                var delta = session.Letter(key, Target == Alphabet.Auto ? c.Encoding : Target, sentence.Raised);
                 if (delta == null || (delta.Remove == 0 && delta.Insert == pressed.ToString())) return false;
                 return Emit(delta, c);
             }
             char typed = Typed(vk,shift,ch => VkKeyScanEx(ch,layout));
-            if (sentence.Raised && (typed == '@' || ((typed == ':' || typed == '.') && session.IsAddress))) session.Lower();
+            if (sentence.Unwanted(typed,session.IsAddress)) session.Lower();
             if (typed != '\0') sentence.Other(typed); else sentence.Forget();
             Edit edit;
             if (typed == '@' || typed == '_' || (typed >= '0' && typed <= '9')) edit = session.Literal();

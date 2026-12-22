@@ -160,7 +160,7 @@ namespace XTyping
                 Eq(settled == null ? screen : Apply(screen, settled), pair.Split('=')[1], "settle " + pair);
                 Eq(session.Settle(), null, "settle once");
             }
-            foreach (string pair in "hasn=hasn here=here let=let cuar=của doesn=doesn".Split(' '))
+            foreach (string pair in "hasn=hasn here=here let=let cuar=của doesn=doesn bans=bán chaos=cháo songs=sóng teen=tên".Split(' '))
             {
                 var session = new Session(b);
                 string screen = Type(session, "", pair.Split('=')[0]);
@@ -291,6 +291,15 @@ namespace XTyping
                 foreach (char c in line) if (c == ' ') typed.Other(c); else typed.Letter(c, false);
                 Eq(typed.Prose, line == "chào em", "a line of text [" + line + "]");
             }
+            foreach (string[] c in new[] {
+                new[] { "ship chaos. ko beer, dc chaos", "Ship cháo. Ko bể, dc cháo" }, new[] { "iphone beer kinhs", "Iphone bể kính" },
+                new[] { "order chaos longf", "Order cháo lòng" }, new[] { "container cans qua", "Container cán qua" }, new[] { "ko rest", "Ko rét" },
+                new[] { "photo nest chuwx", "Photo nét chữ" }, new[] { "cafe beer cas", "Cafe bể cá" }, new[] { "'chaos' 'teen'", "'Cháo' 'tên'" },
+                new[] { "of ddi dduwowcj roofi", "Ò đi được rồi" }, new[] { "is owis", "Í ới" }, new[] { "Of all things", "Of all things" },
+                new[] { "Songs\bg", "Sóng" }, new[] { "Soong\bng", "Sônng" }, new[] { "Gaps\bn", "Gán" }, new[] { "songs\bg", "Sóng" },
+                new[] { "nam123@gmail.com", "nam123@gmail.com" }, new[] { "ok \b\b\bchaos", "Cháo" }, new[] { "the \b hangs", "The háng" },
+                new[] { "gawpj bs. nam", "Gặp bs. nam" }, new[] { "dDEPJ", "đẸP" } })
+                Eq(Page(c[0]), c[1], "review " + c[0].Replace("\b", "<"));
             Eq(Page("ddawng ), roof"), "Đăng ), rồ", "brackets");
         }
         // What the editor and the keyboard hook do with each key, on a plain string.
@@ -316,19 +325,19 @@ namespace XTyping
                 if (c == '\b')
                 {
                     edit = session.Backspace() ?? new Edit { Remove = Math.Min(1, Screen.Length), Insert = "" };
-                    sentence.Erase(active, session.Active);
+                    sentence.Erase(active, session.Active || session.Stranded);
                 }
                 else if (c == '\t') edit = session.Toggle() ?? new Edit { Insert = "" }; // stands for F9
                 else if (Bilingual.IsLatin(c))
                 {
                     if (sentence.Letter(c, !active) && engine.Capitals && !session.Literally) c = char.ToUpperInvariant(c);
                     if (sentence.Raised && session.Camel(typed)) session.Lower();
-                    edit = session.Letter(c, code);
+                    edit = session.Letter(c, code, sentence.Raised);
                 }
                 else if (char.IsLetter(c)) { sentence.Letter(c, !active); session.End(); }
                 else
                 {
-                    if (sentence.Raised && (c == '@' || ((c == ':' || c == '.') && session.IsAddress))) session.Lower();
+                    if (sentence.Unwanted(c, session.IsAddress)) session.Lower();
                     sentence.Other(c);
                     if (char.IsDigit(c) || c == '@' || c == '_') { edit = session.Literal(); edit.Insert += c; }
                     else if (" ,.;:!?".IndexOf(c) >= 0) edit = session.Commit(c);
@@ -576,6 +585,7 @@ namespace XTyping
             Eq(MainWindow.ShouldHide(CloseReason.ApplicationExitCall,true,false),false,"allow application exit");
             Eq(MainWindow.ShouldHide(CloseReason.UserClosing,false,false),false,"background disabled");
             if (args.Length == 1 && args[0] == "LiveHook") return LiveHook();
+            if (args.Length == 3 && args[0] == "LiveText") return LiveText(args[1],int.Parse(args[2]));
             if (args.Length == 2 && args[0] == "LiveOmnibox") return LiveOmnibox(args[1]);
             if (args.Length == 1 && args[0] == "BrowserFields") return BrowserFields();
             if (args.Length == 1 && args[0] == "LiveFields")

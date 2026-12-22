@@ -64,3 +64,10 @@
 - Chọn: Từ vựng SCOWL nhúng sẵn, bảng vần chặt, chỉ đoán khi có bằng chứng, còn lại trả phím gốc
 - Lý do (tiêu chí chất lượng cuối): Đo được 1.539 từ hỏng còn 20 trên 9.868 từ, vẫn sửa lỗi gõ tiếng Việt; giấy phép cho phép phân phối; kết quả giống nhau trên mọi máy, không phụ thuộc gói ngôn ngữ
 - Đường lùi: Xóa src/english.txt, tham số resource trong hai tệp build và phần đọc trong Foreign.cs
+
+### D-012 · 2026-12-22T19:05:18+00:00 · Viết hoa đầu câu, từ trùng hai tiếng và phím Backspace
+
+- Phương án: (1) Viết hoa bật sẵn có ngoại lệ, từ trùng xét từ đứng trước, Backspace xóa một chữ đang thấy · (2) Viết hoa tắt sẵn, từ trùng luôn đọc tiếng Việt, Backspace lùi một phím như bản 1.4
+- Chọn: Viết hoa bật sẵn có ngoại lệ, từ trùng xét từ đứng trước, Backspace xóa một chữ đang thấy
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu viết hoa theo quy tắc chung; đo trên 44.584 từ tiếng Việt thật không từ nào bị ngữ cảnh đổi sai; Backspace theo chữ là hành vi quen thuộc và thống nhất với từ mở lại
+- Đường lùi: Đặt mặc định Capitals = false trong MainWindow.cs, bỏ Context.cs và lời gọi Reads trong Session.Result

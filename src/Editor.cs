@@ -84,17 +84,17 @@ namespace XTyping
             {
                 if (sentence.Letter(key, !active) && engine.Capitals && !session.Literally) key = char.ToUpperInvariant(key);
                 if (sentence.Raised && session.Camel(key)) session.Lower();
-                if (Bilingual.IsLatin(key)) edit = session.Letter(key, Code);
+                if (Bilingual.IsLatin(key)) edit = session.Letter(key, Code, sentence.Raised);
                 else session.End();
             }
             else if (key == '\b')
             {
                 edit = session.Backspace();
-                sentence.Erase(active, session.Active);
+                sentence.Erase(active, session.Active || session.Stranded);
             }
             else
             {
-                if (sentence.Raised && (key == '@' || ((key == ':' || key == '.') && session.IsAddress))) session.Lower();
+                if (sentence.Unwanted(key, session.IsAddress)) session.Lower();
                 sentence.Other(key);
                 if (char.IsDigit(key) || key == '@' || key == '_')
                 {

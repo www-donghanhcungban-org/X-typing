@@ -5,12 +5,14 @@ Ngày đối chiếu 23/12/2026.
 ## Chọn từ
 
 1. Giữ tối đa 24 phím chữ của từ đang nhập. Mỗi phím tạo lại ứng viên Telex, tách phụ âm đầu, cụm nguyên âm và âm cuối. Chọn vị trí dấu sau khi biết cụm nguyên âm. Phím lùi bỏ một phím gốc.
-2. Quy tắc người dùng được xét trước, rồi từ tiếng Anh trong `Foreign.cs` và `english.txt` (D-010, D-011), mọi từ còn lại đọc theo Telex. Chữ mà Telex không đổi (`many`, `calo`) không bao giờ bị sửa. `Session` nhớ 16 từ đã kết thúc để Backspace qua dấu phân cách mở lại từ. Không có chế độ tiếng Anh; Ctrl+Space chỉ tắt hoặc bật tiếng Việt (D-009). Khi gặp dấu phân cách, `Correction.cs` chỉ xử lý từ sai cấu trúc âm tiết (bảng vần trong `Telex.cs`): thử gộp phím lặp hoặc đảo hai phím; chỉ thử bỏ hay đổi phím khi có mũ, móc, đ hoặc thanh gõ bằng f, j. Chỉ nhận ứng viên trong danh sách âm tiết thông dụng tự soạn (không nhúng Viet74K vì giấy phép GPL). Không có ứng viên thì trả lại phím gốc. Trên Viet74K, 149 trong 9.065 chuỗi gõ đúng bị thay đổi, phần lớn là lỗi chính tả trong danh sách, tên dân tộc và từ mượn hiếm.
+2. Quy tắc người dùng được xét trước, rồi từ tiếng Anh trong `Foreign.cs` và `english.txt` (D-010, D-011), mọi từ còn lại đọc theo Telex. Chữ mà Telex không đổi (`many`, `calo`) không bao giờ bị sửa. `Session` nhớ 16 từ đã kết thúc để Backspace qua dấu phân cách mở lại từ. Không có chế độ tiếng Anh; Ctrl+Space chỉ tắt hoặc bật tiếng Việt (D-009). Khi gặp dấu phân cách, `Correction.cs` chỉ xử lý từ sai cấu trúc âm tiết (bảng vần trong `Telex.cs`): thử gộp phím lặp hoặc đảo hai phím; chỉ thử bỏ hay đổi phím khi có mũ, móc, đ hoặc thanh gõ bằng f, j. Chỉ nhận ứng viên trong danh sách âm tiết thông dụng tự soạn (không nhúng Viet74K vì giấy phép GPL). Không có ứng viên thì trả lại phím gốc. Trên Viet74K, 137 trong 9.065 chuỗi gõ đúng bị thay đổi, phần lớn là lỗi chính tả trong danh sách, tên dân tộc và từ mượn hiếm.
 3. So sánh tiền tố chung và chỉ ghi lại phần đuôi thay đổi. Giữ bảng mã trong suốt một từ. Đổi vùng nhập, bấm chuột, dùng phím tắt hoặc đổi chế độ sẽ xóa trạng thái ghép.
 4. Gợi ý dùng cách hiểu phím Telex, đảo các lỗi có đối chiếu từ tiếng Anh, nhóm tiếng Việt cùng chữ nền, các dấu khả dĩ và một thao tác thêm, bớt, đổi hoặc đảo chữ. Tối đa sáu lựa chọn mỗi cột. Nên thêm tên riêng và thuật ngữ vào từ điển riêng. Không lưu lịch sử để xếp hạng.
 5. Dữ liệu gõ giữ dưới Unicode trước khi xuất. Tên font là dấu hiệu chọn bảng mã. Khi chuyển văn bản dán, ưu tiên dấu hiệu đặc thù theo từng từ rồi xét ngữ cảnh toàn đoạn. Dùng nguồn thủ công cho các mã có hình thức trùng nhau.
 
 ## Tích hợp Windows
+
+`Sentence.cs` giữ tối đa 80 ký tự trước con trỏ để biết chữ kế tiếp có mở đầu câu không và quên hết khi con trỏ có thể đã dời. `Context.cs` chỉ giữ số từ nối tiếng Anh vừa gặp và một từ liền trước, dùng cho các từ trùng hai tiếng (D-012).
 
 Móc bàn phím và chuột chạy trên luồng riêng có vòng nhận thông điệp, nên giao diện bận không làm Windows gỡ móc. Phím kết thúc từ được gửi lại sau phần chữ đã sửa. Ký tự được xác định theo bố cục bàn phím đang dùng. Ở thanh địa chỉ Chromium và Firefox, ô đang sửa của Excel và ô Edit đang có gợi ý được chọn, bộ gõ gửi thêm một khoảng trắng hẹp trước Backspace để gợi ý không nuốt phím xóa. Mỗi lần hỏi UI Automation để lại một ít bộ nhớ native, nên sau 1,5 giây không có thao tác, vòng dò giảm từ 15 xuống 2 lần mỗi giây.
 
@@ -65,19 +67,31 @@ SHA-256 của tệp đã thử là B83D49308336F12CA46D06287D8DB6E2CDC7A725D9A9D
 
 | Phép đo | 1.4.0 | 1.5.0 |
 | --- | --- | --- |
-| 9.868 từ thông dụng, số từ hỏng | 1.539 | 20 |
-| 46.691 từ, số từ hỏng | 8.151 | 269 |
-| 9.868 từ, ra một từ tiếng Việt có thật | 540 | 226 |
-| Khoảng 1.570 lỗi gõ tiếng Việt mô phỏng, sửa đúng | 1.094 | 1.107 |
-| Cùng phép thử, ra từ khác | 329 | 96 |
+| 9.868 từ thông dụng, số từ hỏng | 1.539 | 14 |
+| 46.691 từ, số từ hỏng | 8.151 | 239 |
+| 9.868 từ, ra một từ tiếng Việt có thật | 540 | 205 |
+| Khoảng 1.550 lỗi gõ tiếng Việt mô phỏng, sửa đúng | 1.094 | 1.095 |
+| Cùng phép thử, ra từ khác | 329 | 86 |
 
 `dist/Tests.exe Lexicon <Viet74K.txt> <scowl/final>` tạo lại `src/english.txt` từ SCOWL 2020.12.07.
+
+## Gõ mọi âm tiết và văn bản thật ngày 23/12/2026
+
+- `Tests.exe Exhaustive <tần suất tiếng Việt> <tần suất tiếng Anh>` sinh 16.799 âm tiết theo quy tắc chính tả (viết lại độc lập với bộ gõ), mỗi âm tiết gõ theo tối đa 9 thứ tự đặt dấu, tổng 89.177 chuỗi phím. Chuỗi không ra đúng âm tiết đều là từ tiếng Anh cố ý giữ, chủ yếu là từ hiếm bên tiếng Việt (`days`, `room`, `test`), và `gieesu` = giêsu.
+- `Tests.exe Text <tệp>` gõ lại nguyên văn bản ba lượt: thường, viết hoa đầu câu, đổi ngẫu nhiên thứ tự đặt dấu. Kết quả ở dist/text-*.tsv.
+- `Tests.exe Fuzz <số phiên> <hạt giống>` gõ ngẫu nhiên có Backspace, F9, ngoặc, chữ số, bốn bảng mã. Điều kiện: chữ đứng trước từ đang gõ không đổi, Backspace bớt đúng một chữ. 240.000 phiên không vi phạm. Với VNI và Unicode tổ hợp, một chữ gồm hai ký tự nên sau ngoặc hoặc Enter, Backspace của ứng dụng có thể chỉ xóa dấu.
+
+| Văn bản | Số từ | Khác bản gốc | Khác chữ hoa thường |
+| --- | --- | --- | --- |
+| 6 bài Wikipedia tiếng Việt | 44.584 | 45, là tên nước ngoài, lỗi chính tả có sẵn trong bài và từ trùng tiếng Anh | 3 |
+| 4 bài Wikipedia tiếng Anh | 28.016 | 180 | 14 |
+| Alice in Wonderland | 30.482 | 186 | 28 |
 
 ## Kiểm tra móc bàn phím ngày 23/12/2026
 
 Các lệnh sau bật móc thật, gõ vào cửa sổ do chính chúng mở và dừng khi cửa sổ mất tiêu điểm. Không dùng máy trong lúc chạy.
 
-- `dist/Tests.exe LiveHook` đạt 45/45: TextBox và RichTextBox với dấu cách, Enter, ngoặc, chữ số, địa chỉ email, Backspace, Caps Lock, cùng một TextBox tự hoàn thành. Tắt phần xử lý gợi ý thì phép thử cuối ra "tieếng", đúng lỗi cũ.
+- `dist/Tests.exe LiveHook` đạt 61/61: TextBox và RichTextBox với dấu cách, Enter, ngoặc, chữ số, địa chỉ email, Backspace, Caps Lock, cùng một TextBox tự hoàn thành. Tắt phần xử lý gợi ý thì phép thử cuối ra "tieếng", đúng lỗi cũ.
 - `dist/Tests.exe LiveOmnibox <chrome.exe hoặc msedge.exe>` đạt 11/11 trên Chrome và Edge với hồ sơ tạm.
 - `dist/Tests.exe Soak 9000 1` lặp riêng lời gọi lấy ô đang có tiêu điểm và cho thấy bộ nhớ native tăng dần.
 

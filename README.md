@@ -39,14 +39,15 @@ Thoát bản cũ từ khay hệ thống trước khi mở bản mới. Chọn Un
 | Từ gõ sai rồi dấu cách: `tooii`, `dduocwcj`, `khoonggg` | tôi, được, không |
 | Backspace ngay sau khi từ được tự sửa | Trả lại chữ đã gõ, bỏ dấu cách |
 | `tieengs`, `tieesng`, `tienges` | tiếng |
-| `dduwowngf`, `dduowngf`, `duongwwfd` | đường |
+| `dduwowngf`, `dduowngf`, `dduwongf`, `duongwwfd` | đường |
+| `cuuws` hoặc `cuwus`, `guiwr` hoặc `guwir` | cứu, gửi |
 | `nguyeenx`, `luyeenj` | nguyễn, luyện |
 | `aa aw ee oo ow uw dd` | â ă ê ô ơ ư đ |
 | `s f r x j`, `z` | Sắc, huyền, hỏi, ngã, nặng, bỏ thanh |
 | Ctrl+Space | Tắt / bật tiếng Việt |
 | Gõ lặp phím dấu: `ass`, `aaa`, `eee`, `ddd`, `ww` | as, aa, ee, dd, w |
 | F9 khi đang gõ một từ | Đổi giữa phím gốc và cách hiểu Telex |
-| Backspace | Lùi một phím trong từ đang ghép |
+| Backspace | Xóa một chữ đang thấy, kèm dấu của nó: `tieengs` rồi Backspace ra tiến |
 | Gõ `chao`, dấu cách, Backspace, `f` | chào |
 | `google`, `school`, `reset`, `windows` | Giữ nguyên tiếng Anh |
 | `HDDQT`, `QDD` | HĐQT, QĐ |
@@ -62,9 +63,15 @@ Khoảng 31.000 từ tiếng Anh thông dụng mà Telex sẽ làm biến dạng
 
 Từ khác, khi gõ xong mà không phải âm tiết tiếng Việt và cũng không phải lỗi gõ nhận ra được, sẽ trở lại đúng các phím đã gõ. Việc này xảy ra ở dấu cách, dấu câu, ngoặc, Enter, Tab và cả trong Terminal, khi bật **Tự sửa từ sai**.
 
-Một số từ tiếng Anh gõ ra đúng một từ tiếng Việt có thật (`this` = thí, `last` = lát, `been` = bên, `see` = sê) vẫn đọc theo Telex. Bấm F9 ngay trong từ đó, tắt tiếng Việt bằng Ctrl+Space, hoặc thêm từ vào **Từ điển riêng**. Thói quen gõ lặp phím để hủy dấu vẫn dùng được: `tesst` ra test, `thiss` ra this.
+Một số từ tiếng Anh gõ ra đúng một từ tiếng Việt có thật (`this` = thí, `last` = lát, `been` = bên, `see` = sê). X-Typing xét các từ vừa gõ trước đó: `Internet of Things`, `Pro Max`, `the list of these` giữ tiếng Anh, còn `file cuar tooi laf this nghieemj` vẫn ra thí nghiệm. Từ đầu tiên của một câu tiếng Anh có thể vẫn bị đọc theo Telex. Khi đó bấm F9 ngay trong từ, tắt tiếng Việt bằng Ctrl+Space, hoặc thêm từ vào **Từ điển riêng**. Thói quen gõ lặp phím để hủy dấu vẫn dùng được: `tesst` ra test, `thiss` ra this.
 
 Viết tắt có Đ gõ `dd` ở bất kỳ đâu trước nguyên âm: `HDDQT` = HĐQT, `QDD` = QĐ. Vì vậy ổ cứng HDD gõ là `HDDD`.
+
+### Viết hoa đầu câu
+
+Bật sẵn; tắt bằng ô **Viết hoa đầu câu**, lựa chọn được nhớ. Chữ đầu dòng và chữ đầu sau `.`, `!`, `?` cùng dấu cách được viết hoa. Không viết hoa sau dấu ba chấm, từ viết tắt (`v.v.`, `vd.`, `Mr.`), số thập phân, địa chỉ web, email dạng `ten@` và tên có chữ số (`nam123`); `iOS`, `iPhone`, `eSIM` giữ nguyên. Email có dấu chấm ở đầu dòng (`ten.ho@`) vẫn bị viết hoa chữ đầu. Không muốn viết hoa thì xóa chữ đó rồi gõ lại, lần thứ hai được giữ chữ thường.
+
+Đầu dòng chỉ được nhận ra trong ô nhiều dòng, tài liệu và ô chat đọc được qua UI Automation, hoặc sau khi nhấn Enter ở một dòng có từ hai từ trở lên. Ô một dòng để trống (tên đăng nhập, mã) không bị viết hoa. Tính năng không chạy trong Terminal, thanh địa chỉ và các trình soạn mã thông dụng.
 
 ### Tự sửa từ sai
 

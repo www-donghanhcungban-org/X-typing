@@ -41,6 +41,14 @@ namespace XTyping
             if (shift) keys.Add(Plain(16,2));
             return SendInput((uint)keys.Count,keys.ToArray(),StructureSize) == keys.Count;
         }
+        // Why a live test stopped: the program that took the focus.
+        internal static string Intruder()
+        {
+            IntPtr window = GetForegroundWindow();
+            GetWindowThreadProcessId(window,out int pid);
+            try { using (var app = System.Diagnostics.Process.GetProcessById(pid)) return app.ProcessName + " / " + ClassOf(window); }
+            catch (ArgumentException) { return "none / " + ClassOf(window); }
+        }
         internal IntPtr Foreground(int process)
         {
             IntPtr window = GetForegroundWindow();
@@ -229,6 +237,73 @@ namespace XTyping
 
         // The whole path: key press, hook thread, composition, SendInput, text box. Types
         // only into its own window and stops as soon as that window loses the focus.
+        // LiveText <file> <seed>: about a minute of running text and random corrections through
+        // the real hook. The box must end up like the simulated keyboard, key for key.
+        static int LiveText(string path,int seed)
+        {
+            var random = new Random(seed);
+            const string plain = " ,.()!?:-/";
+            string[] lines = System.IO.File.ReadLines(path).Select(l => l.Normalize().Trim()).Where(l => l.Length > 60).ToArray();
+            var script = new System.Collections.Generic.List<string>();
+            for (int length = 0; length < 1500; length += script.Last().Length)
+            {
+                string line = lines[random.Next(lines.Length)];
+                line = line.Substring(0,line.IndexOf(' ',Math.Min(line.Length,180) / 2));
+                var keys = new System.Text.StringBuilder();
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(line,@"\p{L}+|\P{L}"))
+                {
+                    string typed = char.IsLetter(m.Value[0]) ? m.Value.Any(c => c > 127) ? AnyOrder(Classic(m.Value),random) : m.Value : m.Value;
+                    keys.Append(typed.Where(c => Bilingual.IsLatin(c) || char.IsDigit(c) || plain.IndexOf(c) >= 0).ToArray());
+                    if (random.Next(12) == 0) keys.Append('\b',random.Next(1,4));
+                }
+                script.Add(keys.ToString());
+            }
+            Application.EnableVisualStyles();
+            using (var form = new Form { Text = "X-Typing • Gõ văn bản qua móc bàn phím", Width = 700, Height = 420, TopMost = true })
+            using (var adapter = new WindowsInput { AcceptSimulated = true })
+            {
+                form.Shown += async (s,e) =>
+                {
+                    try
+                    {
+                        form.Activate();
+                        for (int i = 0; i < 50 && !adapter.IsForeground(form.Handle); i++) await Task.Delay(100);
+                        adapter.Start();
+                        bool caps = WindowsInput.CapsLock();
+                        foreach (string keys in script)
+                            using (var box = new RichTextBox { Dock = DockStyle.Fill, DetectUrls = false })
+                            {
+                                form.Controls.Add(box);
+                                box.Focus();
+                                adapter.Reset();
+                                await Task.Delay(150);
+                                for (int i = 0; i < 20 && !adapter.Ready; i++) await Task.Delay(50);
+                                var model = new Keyboard(new Bilingual());
+                                bool sent = true;
+                                foreach (char c in keys)
+                                {
+                                    if (c == '\b' && model.Screen.Length == 0) continue;
+                                    bool upper = char.IsUpper(c), shift = (upper != (caps && char.IsLetter(c))) || "()!?:".IndexOf(c) >= 0;
+                                    int vk = c == '\b' ? 8 : c == '(' ? 57 : c == ')' ? 48 : c == '!' ? 49 : c == '?' || c == '/' ? 191 : c == '.' ? 190 :
+                                        c == ',' ? 188 : c == ':' ? 186 : c == '-' ? 189 : char.ToUpperInvariant(c);
+                                    if (!(sent = WindowsInput.Tap(form.Handle,vk,shift))) break;
+                                    model.Press(c);
+                                    await Task.Delay(random.Next(4,22));
+                                }
+                                await Task.Delay(100);
+                                Eq(sent ? "" : WindowsInput.Intruder() + " after " + model.Screen.Length,"","focus taken by");
+                                if (!sent) break;
+                                Eq(box.Text,model.Screen,"typed " + keys.Replace("\b","<"));
+                            }
+                    }
+                    catch (Exception ex) { Console.WriteLine(ex); failures++; }
+                    finally { form.Close(); }
+                };
+                Application.Run(form);
+            }
+            Console.WriteLine($"{script.Sum(k => k.Length)} keys, {count} checks, {failures} failures");
+            return failures == 0 ? 0 : 1;
+        }
         static int LiveHook()
         {
             Application.EnableVisualStyles();
@@ -280,7 +355,7 @@ namespace XTyping
                         foreach (string[] c in new[] {
                             new[] { "Tieengs Vieetj tooii ","Tiếng Việt tôi " }, new[] { "kool\n","Kool\n" },
                             new[] { "tieengs\n","Tiếng\n" }, new[] { "(kool)","(Kool)" }, new[] { "kool/worldwide-","Kool/worldwide-" },
-                            new[] { "good music, school!","Good music, school!" }, new[] { "tooi2","Tooi2" }, new[] { "an@gas.vn","an@gas.vn" },
+                            new[] { "good music, school!","Good music, school!" }, new[] { "tooi2","tooi2" }, new[] { "an@gas.vn","an@gas.vn" },
                             new[] { "chao \bf ","Chào " }, new[] { "chaof em. tooi ddi\nanh owr laij! uwf","Chào em. Tôi đi\nAnh ở lại! Ừ" },
                             new[] { "tieengs\b\bm google\b\ble ","Tiếm google " }, new[] { "a\ba ","a " }, new[] { "cuuws guiwr veef vaats var. ","Cứu gửi về vất vả. " }, new[] { "\ftieengs\f vieetj ","TIẾNG việt " } })
                         {
