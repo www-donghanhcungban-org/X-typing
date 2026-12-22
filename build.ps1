@@ -34,18 +34,18 @@ try {
         Write-Host "Checked $($sources.Count + $tests.Count + $tools.Count) source files."
     }
     if ($Task -eq 'Check') {
-        Invoke-Compiler (@('/target:library','/out:dist/check.dll',$words) + $sources)
+        Invoke-Compiler (@('/target:library','/out:dist/check.dll') + $words + $sources)
     }
     if ($Task -in 'All','Check') {
         Invoke-Compiler (@('/target:exe','/out:dist/Release.exe') + $tools)
     }
     if ($Task -in 'All','Build','Run') {
         if (Test-Path dist/X-Typing.exe.sig) { Remove-Item dist/X-Typing.exe.sig }
-        Invoke-Compiler (@('/target:winexe','/main:XTyping.Program','/out:dist/X-Typing.exe','/win32manifest:app.manifest',$words) + $sources)
+        Invoke-Compiler (@('/target:winexe','/main:XTyping.Program','/out:dist/X-Typing.exe','/win32manifest:app.manifest') + $words + $sources)
     }
     if ($Task -in 'All','Test','UI') {
         $name = if ($Task -eq 'UI') { 'UITest' } else { 'Tests' }
-        Invoke-Compiler (@('/target:exe','/debug:full','/main:XTyping.Tests',"/out:dist/$name.exe",$words) + $sources + $tests)
+        Invoke-Compiler (@('/target:exe','/debug:full','/main:XTyping.Tests',"/out:dist/$name.exe") + $words + $sources + $tests)
         & ".\dist\$name.exe" $Task
         if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
         if ($Task -ne 'UI') {
