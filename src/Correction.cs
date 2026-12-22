@@ -119,11 +119,42 @@ namespace XTyping
         // Returns the text that should replace a finished word, or null to keep it.
         public string Correct(string raw)
         {
-            if (!AutoCorrect || raw.Length < 3 || raw.Length > 24 || !Ascii.IsMatch(raw) || custom.ContainsKey(raw))
+            if (!AutoCorrect || raw.Length < 3 || raw.Length > 24 || !Ascii.IsMatch(raw) ||
+                custom.ContainsKey(raw) || Foreign.Contains(raw))
                 return null;
             // Acronyms and camelCase identifiers are deliberate.
             for (int i = 1; i < raw.Length; i++)
                 if (char.IsUpper(raw[i])) return null;
+            // Typed without marks (duong), to be marked later: leave it alone.
+            if (Unmarked.Contains(raw)) return null;
+            return Repaired(raw) ?? Restored(raw);
+        }
+
+        // Known words with every mark removed.
+        static HashSet<string> unmarked;
+        static HashSet<string> Unmarked => unmarked ??
+            (unmarked = new HashSet<string>(Rank.Keys.Select(Fold), StringComparer.OrdinalIgnoreCase));
+
+        // A tone or a horn on something that is not a syllable means the word
+        // was never meant as Vietnamese: give the keys back.
+        string Restored(string raw)
+        {
+            string low = raw.ToLowerInvariant();
+            string composed = Telex.Compose(low, Modern);
+            if (composed == low || Escaped(low) || Telex.Valid(composed) || Rank.ContainsKey(composed))
+                return null;
+            // Clearly Vietnamese keys with a slip, or chat spelling (zậy, kưng).
+            if (low.StartsWith("dd", StringComparison.Ordinal) || low.Contains("uow")) return null;
+            if ((low[0] == 'z' && Telex.Valid(Telex.Compose("v" + low.Substring(1), Modern))) ||
+                (low[0] == 'k' && Telex.Valid(Telex.Compose("c" + low.Substring(1), Modern)))) return null;
+            bool toned = Telex.Forms.Any(forms => composed.Any(c => forms.IndexOf(c) > 0));
+            bool horned = low.IndexOf('w') >= 0 && composed.IndexOfAny("ăơư".ToCharArray()) >= 0;
+            return toned || horned ? raw : null;
+        }
+
+        // The most likely single slip of the fingers.
+        string Repaired(string raw)
+        {
             string low = raw.ToLowerInvariant();
             string composed = Telex.Compose(low, Modern);
             if (Telex.Valid(composed) || Rank.ContainsKey(composed) || Escaped(low)) return null;

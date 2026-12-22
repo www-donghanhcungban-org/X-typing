@@ -87,7 +87,8 @@ namespace XTyping
             foreach (char c in "ass") erased = Apply(erased, es.Letter(c, Alphabet.Unicode));
             Eq(erased, "as", "cancelled tone");
             Eq(erased = Apply(erased, es.Backspace()), "a", "erase keeps the mark cancelled");
-            foreach (string word in "for fuy zan".Split(' ')) Eq(b.Correct(word), null, "keep " + word);
+            foreach (string word in "fuy zan".Split(' ')) Eq(b.Correct(word), null, "keep " + word);
+            Marks(b);
             Eq(b.Repair("xoong boong cos"), "xoong boong có", "repair keeps syllables");
             var cs = new Session(b);
             string text = "";
@@ -121,6 +122,84 @@ namespace XTyping
             Eq(b.Choose("tooi"), "tooi", "raw rule");
             try { b.SetRules("ok\nbad?\n"); Eq(true, false, "bad config"); }
             catch (FormatException) { Eq(b.Choose("as"), "á", "atomic rules"); }
+        }
+
+        static string Type(Session session, string screen, string keys)
+        {
+            foreach (char c in keys)
+            {
+                Edit edit;
+                if (c == '\b') edit = session.Backspace() ?? new Edit { Remove = 1, Insert = "" };
+                else if (Bilingual.IsLatin(c)) edit = session.Letter(c, Alphabet.Unicode);
+                else edit = session.Commit(c) ?? new Edit { Remove = 0, Insert = c.ToString() };
+                screen = Apply(screen, edit);
+            }
+            return screen;
+        }
+        static void Marks(Bilingual b)
+        {
+            // A mark key typed last is ordinary Telex, never an English word.
+            foreach (string word in Bilingual.Foreign)
+                Eq("sfrxjw".IndexOf(word[word.Length - 1]) >= 0 && Telex.Valid(Telex.Compose(word)),false,"listed " + word);
+            foreach (string pair in "how=hơ there=thể these=thế here=hể box=bõ lose=lóe".Split(' '))
+                Eq(b.Choose(pair.Split('=')[0]), pair.Split('=')[1], "kept Telex " + pair);
+            // Foreign words survive typing, and F9 still offers the Vietnamese reading.
+            foreach (string word in ("reset Reset RESET test user windows software password case class " +
+                "file new office server").Split(' '))
+                Eq(Type(new Session(b), "", word + " "), word + " ", "foreign " + word);
+            var toggled = new Session(b);
+            string screen = Type(toggled, "", "reset");
+            Eq(Apply(screen, toggled.Toggle()), "rết", "F9 on a foreign word");
+            foreach (string pair in "reets=rết this=thí last=lát list=lít".Split(' '))
+            {
+                string[] split = pair.Split('=');
+                Eq(b.Choose(split[0]), split[1], "still Vietnamese " + split[0]);
+            }
+            // Not in the list, not a syllable: the keys come back at the separator.
+            foreach (string word in "for worldwide Jsonfix".Split(' '))
+                Eq(Type(new Session(b), "", word + " "), word + " ", "restore " + word);
+            Eq(b.Correct("baloo"), null, "loanword keeps its mark");
+            Eq(b.Correct("DDH"), null, "abbreviation");
+
+            foreach (string word in "tiếng Việt đường xoong quá gì khuắng ĐƯỜNG reset".Split(' '))
+                Eq(b.Spell(word) == null ? null : b.Choose(b.Spell(word)), word, "spell " + word);
+
+            // Go back over the space and add, change or remove a mark.
+            foreach (string[] c in new[] {
+                new[] { "chao \bf", "chào" }, new[] { "chaof \bs", "cháo" }, new[] { "chaof \bz", "chao" },
+                new[] { "toi ban \b\b\b\b\bo", "tôi" }, new[] { "duong  \b\bwfd", "đường" },
+                new[] { "nguoi, \b\bwf", "người" }, new[] { "chao. \b\bf", "chào" },
+                new[] { "chaof \b\b", "chà" }, new[] { "tieengs \b\b", "tiến" },
+                new[] { "hoaf \bn", "hoàn" }, new[] { "nhieu \b\bfu", "nhièu" },new[] { "an toan \bf", "an toàn" },
+                new[] { "tooii \b", "tôii" } })
+                Eq(Type(new Session(b), "", c[0]), c[1], "reopen " + c[0].Replace("\b", "<"));
+            foreach (string[] c in new[] {
+                new[] { "2\bddi", "đi" }, new[] { "cos 1\bddi hocj ", "có đi học " },
+                new[] { "zaajy ", "zậy " }, new[] { "kuwng ", "kưng " }, new[] { "dduowfg ", "đườg " },
+                new[] { "for \b", "for" }, new[] { "hoafn \b\bz", "hoa" },
+                new[] { "hoafn \b\bs", "hóa" },new[] { "chao :D \b\b\b\bf", "chaof" } })
+                Eq(Type(new Session(b), "", c[0]), c[1], "review " + c[0].Replace("\b", "<"));
+            var rules = new Bilingual();
+            rules.SetRules("vn=Việt\nko=không");
+            Eq(Type(new Session(rules), "", "vn \bs"), "Viết", "reopened rule word");
+            Eq(Type(new Session(rules), "", "ko \bs"), "khống", "reopened rule word ko");
+            // VNI and decomposed text use two code units for one letter.
+            foreach (var code in new[] { Alphabet.Vni, Alphabet.Decomposed })
+            {
+                var two = new Session(b);
+                string page = "";
+                foreach (char key in "chaof as \b\b\bs")
+                {
+                    Edit edit = key == '\b' ? two.Backspace() ?? new Edit { Remove = 1, Insert = "" }
+                        : key == ' ' ? two.Commit(key) ?? new Edit { Insert = " " } : two.Letter(key, code);
+                    page = Apply(page, edit);
+                }
+                Eq(page, Legacy.Encode("cháo", code), "reopen " + code);
+            }
+            var moved = new Session(b);
+            screen = Type(moved, "", "chao ");
+            moved.Reset();
+            Eq(Type(moved, screen, "\bf"), "chaof", "nothing reopens after the caret moved");
         }
 
         static void Encodings()
@@ -254,6 +333,22 @@ namespace XTyping
                     Console.WriteLine("Optional Windows proofing: {0} suggested spellings.",proofing.Result.Vi.Count);
                 Editor box = ui.Pad;
                 box.CreateControl();
+                box.Text = "xin chao ban";
+                box.Select(8, 0);
+                Eq(box.Feed('f'),true,"tone on a clicked word");
+                Eq(box.Text,"xin chào ban","clicked word");
+                box.Select(box.TextLength, 0);
+                Eq(box.Feed('j'),true,"tone on the last word");
+                Eq(box.Text,"xin chào bạn","last word");
+                box.Clear();
+                foreach (string address in new[] { "an@gas.vn", "lan@nas.vn", "to@too" })
+                {
+                    box.Clear();
+                    foreach (char c in address)
+                        if (!box.Feed(c)) box.SelectedText = c.ToString();
+                    Eq(box.Text,address,"address " + address);
+                }
+                box.Clear();
                 foreach (char c in "Tooi cos hai teepj, xin chaof!")
                     if (!box.Feed(c)) box.SelectedText = c.ToString();
                 Eq(box.Text,"Tôi có hai tệp, xin chào!","editor");

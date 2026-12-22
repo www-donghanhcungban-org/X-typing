@@ -8,8 +8,8 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("X-Typing")]
-[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("1.3.0")]
+[assembly:System.Reflection.AssemblyVersion("1.4.0.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("1.4.0")]
 namespace XTyping
 {
     internal static class Program
@@ -187,7 +187,7 @@ namespace XTyping
             updateButton = ActionAt(side,"Cập nhật",18,513,172,() => { if (checkUpdates != null) checkUpdates(); });
             updateButton.Height = 36;
             TextAt(side,"Ctrl+Alt+F8  Gõ trực tiếp\nCtrl+Alt+F7  Gõ nhanh",21,290,181,65,9.5f,Color.White);
-            TextAt(side,"1.3.0  •  Telex",21,557,169,32,9,Color.FromArgb(180,203,215));
+            TextAt(side,"1.4.0  •  Telex",21,557,169,32,9,Color.FromArgb(180,203,215));
             notice = TextAt(this,"",242,567,660,40,9.5f,Accent,true);
             BuildPad(pages[0]);
             BuildConversion(pages[1]);

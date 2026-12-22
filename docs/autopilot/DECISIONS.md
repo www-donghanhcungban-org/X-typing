@@ -50,3 +50,10 @@
 - Chọn: Chỉ sửa âm tiết sai cấu trúc, danh sách âm tiết tự soạn
 - Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu tắt chế độ Anh; không đổi từ đúng cấu trúc, không kéo giấy phép GPL vào bản phân phối
 - Đường lùi: Phục hồi nguồn trong dist/backup-before-vi-only
+
+### D-010 · 2026-12-22T04:34:15+00:00 · Giữ nguyên từ tiếng Anh khi gõ Telex
+
+- Phương án: (1) Danh sách từ tiếng Anh nhỏ trong mã nguồn, cộng trả lại phím gốc khi âm tiết sai · (2) Chỉ trả lại phím gốc khi âm tiết sai
+- Chọn: Danh sách từ tiếng Anh nhỏ trong mã nguồn, cộng trả lại phím gốc khi âm tiết sai
+- Lý do (tiêu chí chất lượng cuối): reset ghép ra rết là âm tiết hợp lệ nên chỉ kiểm cấu trúc thì không sửa được; F9 và từ điển riêng ghi đè được; bổ sung D-009
+- Đường lùi: Xóa src/Foreign.cs và hai chỗ gọi Foreign
