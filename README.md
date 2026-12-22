@@ -5,7 +5,7 @@ Bộ gõ tiếng Việt cho Windows 10/11 x64. Gõ ngoại tuyến, có ô soạ
 ## Bắt đầu
 
 1. Mở **X-Typing.exe** với quyền người dùng thường. Máy cần .NET Framework 4.8.
-2. Đặt bàn phím Windows thành **ENG (US)**. Tạm tắt UniKey, EVKey hoặc bộ gõ khác nếu đang chạy.
+2. Đặt bàn phím Windows thành **ENG (US)** hoặc bố cục Latin khác có đủ phím A–Z. Tạm tắt UniKey, EVKey hoặc bộ gõ khác nếu đang chạy.
 3. X-Typing chỉ có **tiếng Việt (Telex)**, đang bật hoặc đang tắt. Gõ `Tieengs Vieetj` để nhận **Tiếng Việt**. Nhấn **Ctrl+Space**, dùng menu khay hoặc ô **Tiếng Việt** để tắt và bật lại. Khi tắt, mọi phím đi thẳng đến ứng dụng. Trạng thái được lưu cho lần mở sau.
 4. X-Typing tự bật gõ toàn hệ thống khi mở. Bấm **X** hoặc **Alt+F4** để ẩn cửa sổ. Bộ gõ và Ctrl+Space vẫn hoạt động nếu đang bật gõ toàn hệ thống. Nhấp đúp biểu tượng V (– khi tắt tiếng Việt) (X khi tắt gõ ngoài) ở khay hệ thống để mở lại.
 5. Nhấp phải biểu tượng khay và chọn **Thoát hoàn toàn** để tắt ứng dụng. Bỏ chọn **Chạy nền khi đóng cửa sổ** nếu muốn nút X tắt hẳn ứng dụng. Tùy chọn được lưu cho lần mở sau. Chọn **Khởi động cùng Windows** để tự chạy ở khay khi đăng nhập. Windows dùng tham số `--tray` để bật bộ gõ ngay trong nền mà không hiện cửa sổ. Giữ tệp EXE tại vị trí đã chọn.
@@ -48,7 +48,8 @@ Thoát bản cũ từ khay hệ thống trước khi mở bản mới. Chọn Un
 | F9 khi đang gõ một từ | Đổi giữa phím gốc và cách hiểu Telex |
 | Backspace | Lùi một phím trong từ đang ghép |
 | Gõ `chao`, dấu cách, Backspace, `f` | chào |
-| `reset`, `test`, `user`, `windows` | Giữ nguyên tiếng Anh |
+| `google`, `school`, `reset`, `windows` | Giữ nguyên tiếng Anh |
+| `HDDQT`, `QDD` | HĐQT, QĐ |
 | Dán `tooi cos` rồi bấm **Sửa đoạn đã dán** | tôi có |
 
 ### Thêm dấu sau khi đã gõ xong
@@ -57,11 +58,17 @@ Xóa lùi qua dấu cách (hoặc `, . ; : ! ?`) về cuối từ vừa gõ rồ
 
 ### Từ tiếng Anh
 
-Một danh sách từ tiếng Anh hay bị Telex biến dạng (`reset`, `test`, `user`, `file`, `password`…) được giữ nguyên ngay khi gõ. F9 đổi sang cách đọc tiếng Việt, ví dụ `reset` thành rết (hoặc gõ `reets`). Từ khác nếu ghép ra thứ không phải âm tiết tiếng Việt sẽ được trả lại phím gốc khi gõ dấu cách, khi bật **Tự sửa từ sai**. Từ không có trong danh sách mà trùng một âm tiết đúng (`last` = lát) vẫn đọc theo Telex; thêm vào **Từ điển riêng** nếu muốn giữ nguyên.
+Khoảng 31.000 từ tiếng Anh thông dụng mà Telex sẽ làm biến dạng (`google`, `school`, `book`, `reset`, `password`…) được giữ nguyên ngay khi gõ. F9 đổi sang cách đọc tiếng Việt, ví dụ `reset` thành rết (hoặc gõ `reets`).
+
+Từ khác, khi gõ xong mà không phải âm tiết tiếng Việt và cũng không phải lỗi gõ nhận ra được, sẽ trở lại đúng các phím đã gõ. Việc này xảy ra ở dấu cách, dấu câu, ngoặc, Enter, Tab và cả trong Terminal, khi bật **Tự sửa từ sai**.
+
+Một số từ tiếng Anh gõ ra đúng một từ tiếng Việt có thật (`this` = thí, `last` = lát, `been` = bên, `see` = sê) vẫn đọc theo Telex. Bấm F9 ngay trong từ đó, tắt tiếng Việt bằng Ctrl+Space, hoặc thêm từ vào **Từ điển riêng**. Thói quen gõ lặp phím để hủy dấu vẫn dùng được: `tesst` ra test, `thiss` ra this.
+
+Viết tắt có Đ gõ `dd` ở bất kỳ đâu trước nguyên âm: `HDDQT` = HĐQT, `QDD` = QĐ. Vì vậy ổ cứng HDD gõ là `HDDD`.
 
 ### Tự sửa từ sai
 
-Bật sẵn; tắt bằng ô **Tự sửa từ sai** hoặc menu khay. Khi gõ xong từ (dấu cách, `, ; : ! ?`), nếu từ không thể là một âm tiết tiếng Việt, X-Typing thử bỏ chữ thừa, đảo hai phím hoặc đổi sang phím bên cạnh và chọn âm tiết thông dụng gần nhất. Không sửa trong Terminal, từ dưới 3 phím, từ viết hoa giữa chừng, từ trong từ điển riêng hoặc khi cố ý gõ lặp phím dấu. Âm tiết đúng cấu trúc nhưng vô nghĩa hoặc sai chính tả (ví dụ `cảm ơm`) không được phát hiện. Từ mượn viết liền như `brao` có thể bị sửa; nhấn Backspace để lấy lại.
+Bật sẵn; tắt bằng ô **Tự sửa từ sai** hoặc menu khay, lựa chọn được nhớ cho lần mở sau. Khi gõ xong từ (dấu cách, `, ; : ! ?`), nếu từ không thể là một âm tiết tiếng Việt, X-Typing thử bỏ chữ thừa, đảo hai phím hoặc đổi sang phím bên cạnh và chọn âm tiết thông dụng gần nhất. Chỉ đoán khi phím đã gõ có dấu hiệu rõ là tiếng Việt; không chắc thì trả lại phím gốc. Không đoán trước dấu chấm, Enter, Tab, trong Terminal, với từ viết hoa giữa chừng hoặc từ trong từ điển riêng. Từ mượn viết liền thông dụng (`balô`, `ôtô`, `kilôgam`) được giữ. Âm tiết đúng cấu trúc nhưng sai nghĩa (ví dụ `cảm ơm`) không được phát hiện. Nếu đoán sai, nhấn Backspace để lấy lại.
 
 **Rê chuột để gợi ý** được bật sẵn trong ô soạn. Dừng khoảng 0,4 giây trên từ, di chuột xuống danh sách gợi ý rồi bấm chọn. Chỉ lần xuất hiện dưới chuột được thay. Ctrl+Z hoàn tác trong ô soạn. Di chuột ra ngoài để đóng. Khi có vùng văn bản đang chọn, bỏ chọn trước.
 
@@ -107,3 +114,9 @@ Lệnh đầu kiểm tra mã, biên dịch `dist/X-Typing.exe`, chạy kiểm th
 ### Kiểm định trên Windows
 
 Chạy `python3 build.py All` để kiểm tra nguồn, biên dịch và chạy bộ kiểm thử gồm WinForms. Cần Windows x64, .NET Framework 4.8, .NET SDK 8 trở lên và Python 3.13 trở lên. Lệnh `./release-check.ps1` dùng Bash của Git for Windows để kiểm định trên Windows kể cả khi máy có WSL. Lệnh trả lại mã thoát của cổng phát hành và phục hồi PATH sau khi chạy.
+
+## Giấy phép dữ liệu
+
+`src/english.txt` (nhúng trong EXE) lấy từ SCOWL 2020.12.07, http://wordlist.aspell.net, đã lọc còn các từ bị Telex thay đổi.
+
+> Copyright 2000-2018 by Kevin Atkinson. Permission to use, copy, modify, distribute and sell these word lists, the associated scripts, the output created from the scripts, and its documentation for any purpose is hereby granted without fee, provided that the above copyright notice appears in all copies and that both that copyright notice and this permission notice appear in supporting documentation. Kevin Atkinson makes no representations about the suitability of this array for any purpose. It is provided "as is" without express or implied warranty.

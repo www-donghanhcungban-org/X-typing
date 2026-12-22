@@ -57,3 +57,10 @@
 - Chọn: Danh sách từ tiếng Anh nhỏ trong mã nguồn, cộng trả lại phím gốc khi âm tiết sai
 - Lý do (tiêu chí chất lượng cuối): reset ghép ra rết là âm tiết hợp lệ nên chỉ kiểm cấu trúc thì không sửa được; F9 và từ điển riêng ghi đè được; bổ sung D-009
 - Đường lùi: Xóa src/Foreign.cs và hai chỗ gọi Foreign
+
+### D-011 · 2026-12-22T18:39:13+00:00 · Khôi phục từ tiếng Anh
+
+- Phương án: (1) Từ vựng SCOWL nhúng sẵn, bảng vần chặt, chỉ đoán khi có bằng chứng, còn lại trả phím gốc · (2) Giữ danh sách nhỏ và trả phím gốc cho mọi từ sai, bỏ tự sửa · (3) Dùng bộ kiểm tra chính tả Windows
+- Chọn: Từ vựng SCOWL nhúng sẵn, bảng vần chặt, chỉ đoán khi có bằng chứng, còn lại trả phím gốc
+- Lý do (tiêu chí chất lượng cuối): Đo được 1.539 từ hỏng còn 20 trên 9.868 từ, vẫn sửa lỗi gõ tiếng Việt; giấy phép cho phép phân phối; kết quả giống nhau trên mọi máy, không phụ thuộc gói ngôn ngữ
+- Đường lùi: Xóa src/english.txt, tham số resource trong hai tệp build và phần đọc trong Foreign.cs

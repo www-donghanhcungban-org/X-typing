@@ -1,16 +1,18 @@
 # Thiết kế và kiểm thử X-Typing
 
-Ngày đối chiếu 20/12/2026.
+Ngày đối chiếu 23/12/2026.
 
 ## Chọn từ
 
 1. Giữ tối đa 24 phím chữ của từ đang nhập. Mỗi phím tạo lại ứng viên Telex, tách phụ âm đầu, cụm nguyên âm và âm cuối. Chọn vị trí dấu sau khi biết cụm nguyên âm. Phím lùi bỏ một phím gốc.
-2. Quy tắc người dùng được xét trước, rồi danh sách từ tiếng Anh trong `Foreign.cs` (D-010), mọi từ còn lại đọc theo Telex. Chữ không dấu có thể thành tiếng Việt không bị tự sửa. `Session` nhớ 16 từ đã kết thúc để Backspace qua dấu phân cách mở lại từ. Không có chế độ tiếng Anh; Ctrl+Space chỉ tắt hoặc bật tiếng Việt (D-009). Khi gặp dấu phân cách, `Correction.cs` chỉ xử lý từ sai cấu trúc âm tiết: thử gộp phím lặp, bỏ, đảo hoặc đổi sang phím cạnh, chỉ nhận ứng viên có trong danh sách âm tiết thông dụng tự soạn (không nhúng Viet74K vì giấy phép GPL). Trên Viet74K, 77 trong 9.065 chuỗi gõ đúng sẽ bị sửa, phần lớn là từ mượn hoặc tên dân tộc.
+2. Quy tắc người dùng được xét trước, rồi từ tiếng Anh trong `Foreign.cs` và `english.txt` (D-010, D-011), mọi từ còn lại đọc theo Telex. Chữ mà Telex không đổi (`many`, `calo`) không bao giờ bị sửa. `Session` nhớ 16 từ đã kết thúc để Backspace qua dấu phân cách mở lại từ. Không có chế độ tiếng Anh; Ctrl+Space chỉ tắt hoặc bật tiếng Việt (D-009). Khi gặp dấu phân cách, `Correction.cs` chỉ xử lý từ sai cấu trúc âm tiết (bảng vần trong `Telex.cs`): thử gộp phím lặp hoặc đảo hai phím; chỉ thử bỏ hay đổi phím khi có mũ, móc, đ hoặc thanh gõ bằng f, j. Chỉ nhận ứng viên trong danh sách âm tiết thông dụng tự soạn (không nhúng Viet74K vì giấy phép GPL). Không có ứng viên thì trả lại phím gốc. Trên Viet74K, 149 trong 9.065 chuỗi gõ đúng bị thay đổi, phần lớn là lỗi chính tả trong danh sách, tên dân tộc và từ mượn hiếm.
 3. So sánh tiền tố chung và chỉ ghi lại phần đuôi thay đổi. Giữ bảng mã trong suốt một từ. Đổi vùng nhập, bấm chuột, dùng phím tắt hoặc đổi chế độ sẽ xóa trạng thái ghép.
 4. Gợi ý dùng cách hiểu phím Telex, đảo các lỗi có đối chiếu từ tiếng Anh, nhóm tiếng Việt cùng chữ nền, các dấu khả dĩ và một thao tác thêm, bớt, đổi hoặc đảo chữ. Tối đa sáu lựa chọn mỗi cột. Nên thêm tên riêng và thuật ngữ vào từ điển riêng. Không lưu lịch sử để xếp hạng.
 5. Dữ liệu gõ giữ dưới Unicode trước khi xuất. Tên font là dấu hiệu chọn bảng mã. Khi chuyển văn bản dán, ưu tiên dấu hiệu đặc thù theo từng từ rồi xét ngữ cảnh toàn đoạn. Dùng nguồn thủ công cho các mã có hình thức trùng nhau.
 
 ## Tích hợp Windows
+
+Móc bàn phím và chuột chạy trên luồng riêng có vòng nhận thông điệp, nên giao diện bận không làm Windows gỡ móc. Phím kết thúc từ được gửi lại sau phần chữ đã sửa. Ký tự được xác định theo bố cục bàn phím đang dùng. Ở thanh địa chỉ Chromium và Firefox, ô đang sửa của Excel và ô Edit đang có gợi ý được chọn, bộ gõ gửi thêm một khoảng trắng hẹp trước Backspace để gợi ý không nuốt phím xóa. Mỗi lần hỏi UI Automation để lại một ít bộ nhớ native, nên sau 1,5 giây không có thao tác, vòng dò giảm từ 15 xuống 2 lần mỗi giây.
 
 Ứng dụng WinForms dùng phiên ghép từ riêng cho ô nội bộ và ô ngoài. Tự bật gõ ngoài khi mở ứng dụng, có thể tắt ở khay hệ thống. Dùng UI Automation trên luồng khác để kiểm tra loại ô và tên font, tránh gọi nhà cung cấp giao diện trong hàm nhận phím. Bỏ qua phím tổng hợp, ô chỉ đọc, trường mật khẩu và giao diện không xác nhận được trong chế độ tự động. Windows Terminal, console và cửa sổ Chromium của Zalo tự nhận phím kể cả khi không thấy ô Edit. Ctrl+Alt+F8 dành cho cửa sổ đặc biệt khác. Không dùng cho lời nhắc bí mật. Thời gian chờ xác định ô đích sau thao tác đổi cửa sổ có thể khiến những phím đầu giữ nguyên. Bộ gõ ngoài hoạt động với phím A–Z có ánh xạ Latin tương ứng. Cửa sổ có quyền cao hơn hoặc tự vẽ có thể không nhận đầu vào.
 
@@ -25,6 +27,8 @@ Trước khi phát hành rộng, thử thủ công trên từng phiên bản ứ
 | Thao tác | Kết quả mong đợi |
 | --- | --- |
 | Bật gõ hệ thống, vào Notepad với ENG US, nhập `Tooi cos two files` | Tôi có two files |
+| Ô chat hoặc Word, gõ `google` rồi Enter | google, một lần xuống dòng hoặc gửi |
+| Ô Excel có gợi ý từ dòng trên, gõ `tieengs` | tiếng, không thừa chữ |
 | Bật gợi ý ngoài, rê vào chữ thứ hai trong “tưo, tưo.” rồi chọn two | tưo, two. |
 | Chuyển cửa sổ trong khi gợi ý mở | Không ghi vào cửa sổ khác |
 | Word dùng .VnTime rồi VNI-Times | So sánh với bảng mã thủ công, kiểm tra tên font do Windows báo |
@@ -54,6 +58,28 @@ dist/Tests.exe Corpus dist/Viet74K.txt
 ```
 
 SHA-256 của tệp đã thử là B83D49308336F12CA46D06287D8DB6E2CDC7A725D9A9DAC56930051775FAFB90. Phép thử tách 73.901 dòng thành 9.065 chuỗi chữ khác nhau, chuyển chữ thường, tạo phím Telex rồi so với kết quả ghép ở cả hai kiểu đặt dấu. Có 553 chuỗi khác nguồn, trong đó 11 chuỗi qua bộ lọc cấu trúc âm tiết Telex.Valid. Báo cáo dist/unmatched.tsv lần lượt ghi chữ nguồn, phím gõ, kết quả mặc định và nhãn valid nếu qua bộ lọc. Lệnh Corpus chỉ xuất báo cáo. Đây không phải kiểm định chính tả toàn bộ tiếng Việt.
+
+## Đo từ tiếng Anh ngày 23/12/2026
+
+`dist/Tests.exe Corpus <Viet74K.txt> <danh sách tiếng Anh>` gõ từng từ rồi dấu cách. Hai danh sách đối chiếu không dùng để tạo từ vựng: google-10000-english (bản no-swears) và FrequencyWords en_50k. "Hỏng" là kết quả khác phím gõ và không phải một từ có trong Viet74K. Báo cáo ở dist/english.tsv và dist/typos.tsv.
+
+| Phép đo | 1.4.0 | 1.5.0 |
+| --- | --- | --- |
+| 9.868 từ thông dụng, số từ hỏng | 1.539 | 20 |
+| 46.691 từ, số từ hỏng | 8.151 | 269 |
+| 9.868 từ, ra một từ tiếng Việt có thật | 540 | 226 |
+| Khoảng 1.570 lỗi gõ tiếng Việt mô phỏng, sửa đúng | 1.094 | 1.107 |
+| Cùng phép thử, ra từ khác | 329 | 96 |
+
+`dist/Tests.exe Lexicon <Viet74K.txt> <scowl/final>` tạo lại `src/english.txt` từ SCOWL 2020.12.07.
+
+## Kiểm tra móc bàn phím ngày 23/12/2026
+
+Các lệnh sau bật móc thật, gõ vào cửa sổ do chính chúng mở và dừng khi cửa sổ mất tiêu điểm. Không dùng máy trong lúc chạy.
+
+- `dist/Tests.exe LiveHook` đạt 45/45: TextBox và RichTextBox với dấu cách, Enter, ngoặc, chữ số, địa chỉ email, Backspace, Caps Lock, cùng một TextBox tự hoàn thành. Tắt phần xử lý gợi ý thì phép thử cuối ra "tieếng", đúng lỗi cũ.
+- `dist/Tests.exe LiveOmnibox <chrome.exe hoặc msedge.exe>` đạt 11/11 trên Chrome và Edge với hồ sơ tạm.
+- `dist/Tests.exe Soak 9000 1` lặp riêng lời gọi lấy ô đang có tiêu điểm và cho thấy bộ nhớ native tăng dần.
 
 ## Kiểm tra ô nhập ngày 21/12/2026
 
