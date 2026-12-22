@@ -4,10 +4,10 @@
 # gate = build → typecheck → lint → test (CI mẫu chạy cùng lệnh qua gate-par: typecheck ∥ lint ∥ build → test song song
 # trong job `gate`, ADR-0039/D-128); gate-fast = format_check → lint → typecheck → test_fast.
 # Autopilot đang chạy mà lint/test rỗng hay no-op (true, :, echo …) = cổng ĐỎ (ADR-0011); CI mẫu đỏ tới khi có lệnh thật.
-lint: "pwsh -NoProfile -File ./build.ps1 -Task Lint"
-typecheck: "pwsh -NoProfile -File ./build.ps1 -Task Check"
-test: "pwsh -NoProfile -File ./build.ps1 -Task Test"
-build: "pwsh -NoProfile -File ./build.ps1 -Task Build"
+lint: "python3 build.py Lint"
+typecheck: "python3 build.py Check"
+test: "python3 build.py Test"
+build: "python3 build.py Build"
 format: ""
 setup: "dotnet --list-sdks"
 format_check: "" # sàn M/L: kiểm format không ghi file, đỏ khi lệch
@@ -42,7 +42,7 @@ delivery_phase: build
 # author_effort: ""           # low|medium|high|xhigh|max — cần cả hai khi cùng họ (D-161); chỉ dùng cùng model lấy từ cấu hình
 # reviewer_effort: ""
 # CI mẫu 3 job (ADR-0039): job e2e chạy cùng lúc với job gate; khoá rỗng = bỏ qua có log.
-e2e: "pwsh -NoProfile -File ./build.ps1 -Task UI"
+e2e: "python3 build.py UI"
 e2e_setup: "" # trước e2e: cài trình duyệt (vd npx playwright install --with-deps chromium)
 e2e_affected: "" # chỉ spec của lát đang làm (Gate mỗi task); trống = e2e
 audit: "" # audit phụ thuộc (npm audit · pip-audit …)
@@ -51,7 +51,7 @@ attack: "" # tấn công thử: DAST (ZAP baseline/API scan) · fuzz API (schema
 perf: "" # kiểm tải có ngưỡng, đỏ khi vượt ngân sách (vd k6 run với thresholds)
 migration_check: "" # cổng production (ADR-0062): migration tiến + lùi trên bản sao dữ liệu/staging
 rollback: "" # cổng production: diễn tập quay về bản trước (tag/artifact cũ + migration lùi)
-acceptance: "pwsh -NoProfile -File ./build.ps1 -Task All"
+acceptance: "python3 build.py All"
 # Hợp đồng phát hành có kiểu (ADR-0068 lát A, tuỳ chọn; trống = như cũ): `<khoá>_report` của attack/perf/migration_check/
 # rollback/acceptance = report lệnh đó sinh (JUnit XML · SARIF · pip-audit JSON) — thiếu, cũ hơn lần chạy, 0 test, scan chưa xong = FAIL.
 acceptance_report: "" # vd reports/junit.xml — trong dự án VÀ trong .gitignore (file chưa commit làm hàng `tree` FAIL)
@@ -65,7 +65,7 @@ claude_min_version: "" # doctor cảnh báo khi Claude Code thấp hơn (LOOP-HA
 ai_attribution: "" # forbid = guard chặn commit/PR ghi tên model hay URL phiên AI (LOOP-HARNESS-027)
 pr_title_check: "" # off = không đòi tiêu đề PR `<type>(scope): mô tả` ≤ 100 ký tự
 harness_permissions: "" # own = install.py giữ quyền của dự án (không thêm allow/deny khung); lệnh hook khung theo dạng dự án đang dùng (có ${CLAUDE_PROJECT_DIR} → tuyệt đối, không → `bash .claude/hooks/x.sh`) — ADR-0073
-dev: "pwsh -NoProfile -File ./build.ps1 -Task Run"
+dev: "python3 build.py Run"
 
 # Khoá mới của khung (bản 3.37.0) — bật bằng cách bỏ "# "; vắng khoá = hành vi cũ
 # merge_queue: fifo

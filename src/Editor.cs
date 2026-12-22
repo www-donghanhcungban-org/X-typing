@@ -21,6 +21,16 @@ namespace XTyping
             ScrollBars = RichTextBoxScrollBars.Vertical;
             ShortcutsEnabled = true;
         }
+        public Func<bool> LocalToggle;
+        // Consume Ctrl+Space before Windows translates it into a character.
+        public override bool PreProcessMessage(ref Message msg)
+        {
+            if (msg.Msg == 0x100 && msg.WParam.ToInt32() == (int)Keys.Space && ModifierKeys == Keys.Control)
+            {
+                if ((msg.LParam.ToInt64() & (1L << 30)) != 0 || LocalToggle?.Invoke() == true) return true;
+            }
+            return base.PreProcessMessage(ref msg);
+        }
         public void Forget()
         {
             expectedCaret = -1;
@@ -49,7 +59,7 @@ namespace XTyping
         }
         public bool Feed(char key)
         {
-            if (engine.Mode == Mode.Literal) { Forget(); return false; }
+            if (!engine.Vietnamese) { Forget(); return false; }
             if (expectedCaret != SelectionStart || SelectionLength > 0) Forget();
             Edit edit;
             if (Bilingual.IsLatin(key)) edit = session.Letter(key, Code);
@@ -61,9 +71,10 @@ namespace XTyping
             }
             else
             {
-                session.End(key == ' ');
-                expectedCaret = SelectionStart + 1;
-                return false;
+                edit = null;
+                if (" ,;:!?".IndexOf(key) >= 0) edit = session.Commit(key);
+                else session.End();
+                if (edit == null) { expectedCaret = SelectionStart + 1; return false; }
             }
             if (edit == null) { expectedCaret = SelectionStart + 1; return false; }
             Change(edit);

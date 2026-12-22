@@ -206,7 +206,7 @@ namespace XTyping
             checkUpdates = async () => await Check(true);
             check.Click += async (s,e) => await Check(true);
             timer.Tick += async (s,e) => await Check(false);
-            Shown += async (s,e) => { timer.Start(); await Check(false); };
+            Started += async () => { timer.Start(); await Check(false); };
             Disposed += (s,e) => timer.Dispose();
         }
     }

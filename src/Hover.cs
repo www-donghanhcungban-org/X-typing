@@ -52,6 +52,9 @@ namespace XTyping
 
     internal sealed class WordPopup : Form
     {
+        // Shared: disposing a control does not release a font assigned to it.
+        static readonly Font Title = new Font("Segoe UI",10,FontStyle.Bold),
+            Item = new Font("Segoe UI",10.5f), Cross = new Font("Segoe UI",11);
         protected override bool ShowWithoutActivation => true;
         protected override CreateParams CreateParams
         {
@@ -76,37 +79,30 @@ namespace XTyping
             SuspendLayout();
             while (Controls.Count != 0) Controls[0].Dispose();
             int scale = Math.Max(1,TextRenderer.MeasureText("Ág",Font).Height);
-            int row = scale + 16, width = Math.Max(330,scale * 21);
-            int n = Math.Max(choices.Vi.Count,choices.En.Count);
+            int row = scale + 16, width = Math.Max(200,scale * 12);
+            int n = choices.Vi.Count;
             ClientSize = new Size(width,2 + row * (n + 1));
-            int half = (width - 2) / 2;
-            for (int col = 0; col < 2; ++col)
+            var label = new Label { Text = "  Gợi ý", ForeColor = Color.White,
+                TextAlign = ContentAlignment.MiddleLeft, Font = Title };
+            label.SetBounds(1,1,width - 2 - row,row);
+            Controls.Add(label);
+            for (int j = 0; j < n; ++j)
             {
-                var list = col == 0 ? choices.Vi : choices.En;
-                int x = 1 + col * half;
-                var label = new Label { Text = col == 0 ? "  Tiếng Việt" : "  English", ForeColor = Color.White,
-                    TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI",10,FontStyle.Bold) };
-                label.SetBounds(x,1,half - (col == 1 ? row : 0),row);
-                Controls.Add(label);
-                for (int j = 0; j < n; ++j)
+                string item = choices.Vi[j];
+                var button = new Button
                 {
-                    string item = j < list.Count ? list[j] : "";
-                    var button = new Button
-                    {
-                        Text = item == "" ? (j == 0 ? "—" : "") : item, Enabled = item.Length > 0,
-                        AutoEllipsis = true, ForeColor = ForeColor, BackColor = col == 0 ? Color.FromArgb(230,249,243) : Color.White,
-                        FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI",10.5f), Cursor = Cursors.Hand,
-                        TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8,0,0,0)
-                    };
-                    button.FlatAppearance.BorderSize = 0;
-                    button.FlatAppearance.MouseOverBackColor = Color.FromArgb(155,225,208);
-                    button.SetBounds(x,1+(j+1)*row,half,row);
-                    button.Click += (s,e) => select(item);
-                    Controls.Add(button);
-                }
+                    Text = item, AutoEllipsis = true, ForeColor = ForeColor, BackColor = Color.White,
+                    FlatStyle = FlatStyle.Flat, Font = Item, Cursor = Cursors.Hand,
+                    TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8,0,0,0)
+                };
+                button.FlatAppearance.BorderSize = 0;
+                button.FlatAppearance.MouseOverBackColor = Color.FromArgb(155,225,208);
+                button.SetBounds(1,1+(j+1)*row,width - 2,row);
+                button.Click += (s,e) => select(item);
+                Controls.Add(button);
             }
             var dismiss = new Button { Text = "×", AccessibleName = "Đóng gợi ý", ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI",11), Cursor = Cursors.Hand };
+                FlatStyle = FlatStyle.Flat, Font = Cross, Cursor = Cursors.Hand };
             dismiss.FlatAppearance.BorderSize = 0;
             dismiss.SetBounds(width-row-1,1,row,row);
             dismiss.Click += (s,e) => close();
@@ -164,7 +160,7 @@ namespace XTyping
                     windows.Enabled && windows.IsForeground(active.External);
                 if (valid && (Rectangle.Inflate(active.Area,6,8).Contains(pos) ||
                     Rectangle.Inflate(popup.Bounds,5,6).Contains(pos))) { awayTicks = 0; return; }
-                // Allow a diagonal path to the second column from a short word.
+                // Allow a diagonal path into the list from a short word.
                 if (valid && ++awayTicks < 4 && MouseButtons == MouseButtons.None) return;
                 Dismiss();
             }
@@ -178,7 +174,7 @@ namespace XTyping
                 hit = Hit.InEditor(Pad,i);
                 if (hit == null && i > 0) hit = Hit.InEditor(Pad,i-1);
             }
-            else if (outside.Checked && windows.Enabled && !windows.Paused)
+            else if (outside.Checked && windows.Enabled && engine.Vietnamese)
             {
                 int ticket = hoverVersion;
                 fetching = true;
@@ -203,7 +199,7 @@ namespace XTyping
                 if (IsDisposed || ticket != hoverVersion || Cursor.Position != pos) return;
             }
             var options = engine.Suggest(hit.Word,supplemental);
-            if (options.En.Count + options.Vi.Count == 0) return;
+            if (options.Vi.Count == 0) return;
             if (popup == null) popup = new WordPopup();
             active = hit;
             awayTicks = 0;

@@ -1,0 +1,52 @@
+# Nhật ký quyết định tự duyệt
+
+> Ghi bởi `xt.py loop decide`. Phiên chính tự duyệt điểm quyết định theo tiêu chí chất lượng cuối (`LOOP-STOP-018`, ADR-0008 của khung). Người xem lại bất cứ lúc nào; đổi ý → quyết định mới ghi "thay D-NNN", không sửa mục cũ. Chủ dự án quyết đề xuất "Khi chạy thật" bằng `xt.py loop decide-prod` (mục mới), không đổi nhãn dòng cũ.
+
+### D-001 · 2026-12-21T12:11:31+00:00 · Chế độ gõ
+
+- Phương án: (1) Việt Anh thủ công, tự động tùy chọn · (2) Giữ tự động mặc định
+- Chọn: Việt Anh thủ công, tự động tùy chọn
+- Lý do (tiêu chí chất lượng cuối): Gõ Telex không phụ thuộc ngữ cảnh
+- Đường lùi: Chọn tự động
+
+### D-002 · 2026-12-21T12:15:15+00:00 · Khi đóng cửa sổ chính
+
+- Phương án: (1) Mặc định chạy nền, có thể tắt trong khay · (2) Luôn chạy nền
+- Chọn: Mặc định chạy nền, có thể tắt trong khay
+- Lý do (tiêu chí chất lượng cuối): Giữ bộ gõ và đường thoát rõ ràng
+- Đường lùi: Bỏ chọn Chạy nền khi đóng cửa sổ
+
+### D-003 · 2026-12-21T12:30:00+00:00 · Khởi động khi đăng nhập
+
+- Phương án: (1) Giữ đường dẫn đã đăng ký và khởi tạo ẩn · (2) Chạy bản dist rồi ẩn sau Shown
+- Chọn: Giữ đường dẫn đã đăng ký và khởi tạo ẩn
+- Lý do (tiêu chí chất lượng cuối): Tránh hiện cửa sổ và tránh phụ thuộc thư mục build
+- Đường lùi: Phục hồi EXE đã sao lưu hoặc bỏ chọn Khởi động cùng Windows
+
+### D-004 · 2026-12-21T12:31:20+00:00 · Lưu chế độ V/E
+
+- Phương án: (1) Lưu ngay khi đổi theo tài khoản Windows · (2) Chờ khi thoát
+- Chọn: Lưu ngay khi đổi theo tài khoản Windows
+- Lý do (tiêu chí chất lượng cuối): Khôi phục kể cả khi máy tắt bất ngờ
+- Đường lùi: Xóa giá trị Language trong HKCU Software X-Typing
+
+### D-005 · 2026-12-21T12:34:14+00:00 · Mở rộng nhận diện ô nhập
+
+- Phương án: (1) Ưu tiên Edit chuẩn, UIA có bằng chứng cho ô tùy biến · (2) Bật gõ trực tiếp mọi cửa sổ
+- Chọn: Ưu tiên Edit chuẩn, UIA có bằng chứng cho ô tùy biến
+- Lý do (tiêu chí chất lượng cuối): Giảm bỏ phím đầu và giữ bảo vệ ô mật khẩu, chỉ đọc
+- Đường lùi: Khôi phục WindowsInput.cs và bộ kiểm thử tương ứng
+
+### D-006 · 2026-12-21T13:06:44+00:00 · Tích hợp Excel, PowerPoint, AutoCAD, Notepad
+
+- Phương án: (1) Giới hạn theo ứng dụng và trạng thái sửa · (2) Bật mọi pane
+- Chọn: Giới hạn theo ứng dụng và trạng thái sửa
+- Lý do (tiêu chí chất lượng cuối): Dựa trên thử trực tiếp, tránh gõ nhầm vào vùng vẽ và ảnh
+- Đường lùi: Dùng bản sao lưu trước RC1
+
+### D-009 · 2026-12-22T00:36:25+00:00 · Bỏ chế độ Anh và tự sửa từ sai
+
+- Phương án: (1) Chỉ sửa âm tiết sai cấu trúc, danh sách âm tiết tự soạn · (2) Nhúng từ điển Viet74K (GPL) để kiểm mọi từ
+- Chọn: Chỉ sửa âm tiết sai cấu trúc, danh sách âm tiết tự soạn
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu tắt chế độ Anh; không đổi từ đúng cấu trúc, không kéo giấy phép GPL vào bản phân phối
+- Đường lùi: Phục hồi nguồn trong dist/backup-before-vi-only

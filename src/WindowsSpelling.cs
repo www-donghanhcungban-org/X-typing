@@ -61,8 +61,6 @@ namespace XTyping
                 var cls = Type.GetTypeFromCLSID(new Guid("7AB36653-1796-484B-BDFA-E74F1DB7C1DC"));
                 factory = (IFactory)Activator.CreateInstance(cls);
                 Read(factory,"vi-VN",word,result.Vi);
-                Read(factory,"en-US",word,result.En);
-                if (result.En.Count == 0) Read(factory,"en-GB",word,result.En);
             }
             catch (Exception e) when (e is COMException || e is InvalidCastException || e is UnauthorizedAccessException)
             { /* Use the bundled lists alone. */ }
