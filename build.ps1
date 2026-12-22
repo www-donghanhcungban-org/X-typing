@@ -11,6 +11,7 @@ try {
     $compiler = Join-Path $Matches[2] "$($Matches[1])\Roslyn\bincore\csc.dll"
     $sources = @(Get-ChildItem src -Filter *.cs -Recurse -File | Sort-Object Name | ForEach-Object { $_.FullName })
     $tests = @(Get-ChildItem tests -Filter *.cs -Recurse -File | Sort-Object Name | ForEach-Object { $_.FullName })
+    $tools = @(Get-ChildItem tools -Filter *.cs -File | ForEach-Object { $_.FullName })
     $references = @('mscorlib', 'System', 'System.Core', 'System.Web.Extensions', 'System.Windows.Forms', 'System.Drawing',
         'WPF\UIAutomationClient', 'WPF\UIAutomationTypes', 'WPF\WindowsBase')
     $flags = @('/noconfig','/nostdlib+','/langversion:latest','/utf8output','/nologo','/deterministic+',
@@ -23,18 +24,22 @@ try {
     New-Item -ItemType Directory -Force -Path dist | Out-Null
     if ($Task -in 'All','Lint') {
         $utf8 = [Text.UTF8Encoding]::new($false,$true)
-        foreach ($file in ($sources + $tests)) {
+        foreach ($file in ($sources + $tests + $tools)) {
             $s = [IO.File]::ReadAllText($file,$utf8)
             if ($s -match '(?m)[ \t]+\r?$|\t|^(<<<<<<<|>>>>>>>|=======)' -or $s -ne $s.Normalize()) {
                 throw "Invalid whitespace, normalization or conflict in $file"
             }
         }
-        Write-Host "Checked $($sources.Count + $tests.Count) source files."
+        Write-Host "Checked $($sources.Count + $tests.Count + $tools.Count) source files."
     }
     if ($Task -eq 'Check') {
         Invoke-Compiler (@('/target:library','/out:dist/check.dll') + $sources)
     }
+    if ($Task -in 'All','Check') {
+        Invoke-Compiler (@("/reference:$runtime\System.Security.dll",'/target:exe','/out:dist/Release.exe') + $tools)
+    }
     if ($Task -in 'All','Build','Run') {
+        if (Test-Path dist/X-Typing.exe.sig) { Remove-Item dist/X-Typing.exe.sig }
         Invoke-Compiler (@('/target:winexe','/main:XTyping.Program','/out:dist/X-Typing.exe','/win32manifest:app.manifest') + $sources)
     }
     if ($Task -in 'All','Test','UI') {

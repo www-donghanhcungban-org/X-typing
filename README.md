@@ -12,11 +12,17 @@ Bộ gõ tiếng Việt cho Windows 10/11 x64. Gõ ngoại tuyến, có ô soạ
 
 ### Cập nhật OTA từ bản 1.2.0
 
-Bản 1.1.0 trở về trước cần thay EXE thủ công một lần. Đặt ứng dụng trong thư mục cá nhân có quyền ghi. Khi mở và mỗi 12 giờ, X-Typing kiểm tra bản ổn định trên GitHub Releases, tải bản mới hơn và thay EXE. Bản đang chạy tiếp tục gõ cho đến khi bạn thoát. Mở lại để dùng phiên bản mới.
+Bản 1.1.0 trở về trước cần thay EXE thủ công một lần. Đặt ứng dụng trong thư mục cá nhân có quyền ghi. Khi mở và mỗi 12 giờ, X-Typing kiểm tra bản ổn định trên GitHub Releases, tải bản mới hơn, kiểm chữ ký của người phát hành rồi thay EXE. Bản đang chạy tiếp tục gõ cho đến khi bạn thoát. Mở lại để dùng phiên bản mới. Bản dựng chưa nhúng khóa công khai chỉ báo có bản mới, không tự cài.
 
 - Nhấp phải biểu tượng V (X khi tắt gõ ngoài) để bỏ chọn **Tự động cập nhật** hoặc chọn **Kiểm tra cập nhật…** để kiểm tra và cài ngay nếu có bản mới. Khi mất mạng, bộ gõ vẫn hoạt động. Không chạy cập nhật với quyền quản trị.
-- OTA gửi yêu cầu HTTPS tới GitHub kèm phiên bản ứng dụng, không gửi nội dung gõ hay từ điển. Bản tải được kiểm tra theo URL, kích thước, SHA-256 do GitHub cung cấp, tên và phiên bản .NET. Cơ chế này dựa vào quyền phát hành của kho GitHub. EXE chưa có chữ ký số độc lập.
+- OTA gửi yêu cầu HTTPS tới GitHub kèm phiên bản ứng dụng, không gửi nội dung gõ hay từ điển. Bản tải được kiểm tra theo URL, kích thước, SHA-256, chữ ký RSA trong `X-Typing.exe.sig` với khóa công khai nhúng sẵn, tên và phiên bản .NET. Chỉ có quyền phát hành trên GitHub thì chưa đủ để cài lên máy người dùng. Chữ ký này không phải Authenticode, Windows vẫn coi EXE là chưa ký. Từ bản 1.2.x trở về trước, lần cập nhật kế tiếp chưa được kiểm chữ ký.
 - Để khôi phục, thoát ứng dụng, đổi tên EXE mới rồi đổi tên `X-Typing.exe.ota.bak` về `X-Typing.exe`. Nếu cần giữ bản cũ, tắt cập nhật trước khi khôi phục hoặc tạo tệp trống `%LOCALAPPDATA%\X-Typing\ota.disabled`.
+
+### Phát hành bản mới (dành cho chủ dự án)
+
+1. Một lần duy nhất: `python3 build.py Keygen`, rồi commit `src/UpdateKey.cs`. Khóa riêng nằm ở `%LOCALAPPDATA%\X-Typing-signing\release.key`, mã hóa theo tài khoản Windows đang dùng. Hãy sao lưu cả máy hoặc hồ sơ Windows: mất khóa hay mất tài khoản thì các bản đã cài không nhận cập nhật nữa và người dùng phải tải tay.
+2. Mỗi lần phát hành: tăng phiên bản trong `src/MainWindow.cs`, chạy `python3 build.py All` rồi `python3 build.py Sign`.
+3. Đăng `dist/X-Typing.exe` và `dist/X-Typing.exe.sig` cùng một bản phát hành, thẻ dạng `v1.3.0`.
 
 ### Zalo, Terminal và các ô nhập đặc biệt
 

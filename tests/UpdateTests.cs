@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Security.Cryptography;
 
 namespace XTyping
 {
@@ -24,6 +25,23 @@ namespace XTyping
                 try { Updates.Parse(bad,current); test(false,"invalid release accepted"); }
                 catch (InvalidDataException) { test(true,"invalid release rejected"); }
             }
+            var payload = new byte[] { 1, 2, 3 };
+            using (var rsa = new RSACryptoServiceProvider(2048) { PersistKeyInCsp = false })
+            using (var other = new RSACryptoServiceProvider(2048) { PersistKeyInCsp = false })
+            {
+                var signature = rsa.SignData(payload,"SHA256");
+                var key = rsa.ToXmlString(false);
+                test(Updates.Signed(payload,signature,key),"genuine signature");
+                test(!Updates.Signed(new byte[] { 1, 2, 4 },signature,key),"altered file refused");
+                test(!Updates.Signed(payload,other.SignData(payload,"SHA256"),key),"foreign key refused");
+                test(!Updates.Signed(payload,null,key),"missing signature refused");
+                test(!Updates.Signed(payload,signature,""),"no embedded key refused");
+            }
+            var signed = json.Replace("]}",@",{""name"":""X-Typing.exe.sig"",""size"":384,""state"":""uploaded"",""digest"":""" +
+                hash + @""",""browser_download_url"":""" + Updates.Downloads + @"v1.10.0/X-Typing.exe.sig""}]}");
+            test(Updates.Parse(signed,current).Signature != null,"signature asset found");
+            try { Updates.Parse(signed.Replace(":384,",":4096,"),current); test(false,"oversized signature accepted"); }
+            catch (InvalidDataException) { test(true,"oversized signature rejected"); }
             test(Updates.Allowed(new Uri("https://release-assets.githubusercontent.com/file")),"release host");
             foreach (var url in new[]{"http://release-assets.githubusercontent.com/file",
                 "https://release-assets.githubusercontent.com.evil.invalid/",
@@ -37,11 +55,23 @@ namespace XTyping
                 p.Version = new Version(65534,0,0,0);
                 p.Bytes = bytes;
                 p.File.size = bytes.Length;
-                for (int i = 0; i < 2; i++)
+                p.File.digest = Updates.Digest(bytes);
+                // Every refusal is matched by its message so a later check cannot stand in for an earlier one.
+                using (var rsa = new RSACryptoServiceProvider(2048) { PersistKeyInCsp = false })
                 {
-                    try { Updates.Install(p,path); test(false,"invalid install accepted"); }
-                    catch (InvalidDataException) { test(true,"invalid install refused"); }
+                    var key = rsa.ToXmlString(false);
+                    void Refused(string reason,string label)
+                    {
+                        try { Updates.Install(p,path,key); test(false,label); }
+                        catch (InvalidDataException ex) { test(ex.Message.StartsWith(reason),label); }
+                    }
+                    Refused("Chữ ký","unsigned install refused");
+                    p.SignatureBytes = rsa.SignData(bytes,"SHA256");
+                    p.File.digest = hash;
+                    Refused("Sai kích thước","digest mismatch refused");
                     p.File.digest = Updates.Digest(bytes);
+                    // The signed file is the test assembly, so it passes every check up to its name.
+                    Refused("Sai ứng dụng","foreign application refused");
                 }
                 test(Updates.Digest(File.ReadAllBytes(path)) == p.File.digest && !File.Exists(path+".ota.bak"),
                     "existing copy unchanged");
