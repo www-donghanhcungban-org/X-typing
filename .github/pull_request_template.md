@@ -1,4 +1,4 @@
-<!-- Tiêu đề PR: `<type>(scope): mô tả` (conventional commit). Mỗi lát code một PR. Mục không áp dụng ghi "không áp dụng — lý do". -->
+<!-- Tiêu đề PR: `<type>(scope): mô tả` (conventional commit). Mỗi lát code một PR; mở nháp, `gh pr ready` chỉ PR số nhỏ nhất (`LOOP-STOP-031`). Mục không áp dụng ghi "không áp dụng — lý do". -->
 
 ## Mục tiêu
 <!-- Vì sao làm. Link SPEC (`S-NNN`), task (`T-NNN`), quyết định (`D-NNN`)/ADR, issue. -->
@@ -14,7 +14,7 @@
 
 ## Rủi ro và đường lùi
 <!-- Ảnh hưởng nếu sai, cách phát hiện, cách quay lại (revert, cờ tính năng, migration down). Chạm tiền · dữ liệu người dùng thật ·
-auth · mật mã · bí mật · `merge_risk_paths` trong xt.yaml: gắn nhãn `risk:*` — ngoại lệ cứng (ADR-0016/0020 của khung). -->
+auth · mật mã · bí mật · `merge_risk_paths` trong xt.yaml: gắn nhãn `risk:*` — ngoại lệ cứng (`LOOP-STOP-005`). -->
 
 ## Migration
 - [ ] Không có migration
