@@ -92,8 +92,9 @@ namespace XTyping
         static void EnglishList(string scowl)
         {
             var vietnamese = new HashSet<string>(Bilingual.Known);
-            // Real words the list lacks: đảo Síp, a pin.
-            vietnamese.UnionWith(new[] { "síp", "pín", "hím" });
+            // Real words the list lacks: đảo Síp, a pin, đi zô, bánh crêp, and loanwords (brôm).
+            vietnamese.UnionWith(Bilingual.Loans);
+            vietnamese.UnionWith(new[] { "síp", "pín", "hím", "zô", "crêp", "bín" });
             var words = new SortedSet<string>(StringComparer.Ordinal);
             foreach (string file in Directory.GetFiles(scowl))
             {

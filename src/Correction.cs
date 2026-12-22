@@ -52,17 +52,23 @@ namespace XTyping
             // tesst and forr: the mark was cancelled to get the word now on screen.
             // In boss or lesson the doubled letter belongs to the word.
             bool cancelled = Escaped(low) && IsAscii(composed);
-            if (cancelled && (low.Length <= 3 || Foreign.Contains(composed) || Shared.Contains(composed))) return null;
+            if (cancelled && (low.Length <= 3 || Foreign.Contains(composed) || Shared.Contains(composed)))
+                return name && char.IsUpper(raw[0]) && Doubled.IsMatch(low) ? raw : null;
             if (Slang(low, composed)) return null;
-            string fix = Repaired(raw, low, composed, before, margin);
+            // Hmoong, Cuoor: a name need not be a word.
+            string fix = Repaired(raw, low, composed, before, margin + (name && char.IsUpper(raw[0]) ? Named : 0));
             if (fix != null) return fix;
             if (cancelled && new[] { "xx", "jj", "ww", "ddd" }.Any(low.Contains)) return null;
-            return Intended(low, composed) ? null : raw;
+            return Intended(raw, low, composed) ? null : raw;
         }
+        internal static double Named = 4;
+        // Janssen, Gerrard: the doubled letter belongs to the name. Tesst: it was pressed again.
+        static readonly System.Text.RegularExpressions.Regex Doubled = new System.Text.RegularExpressions.Regex("(ss|rr)[aeiouy]");
 
         // Vietnamese spellings that are not single syllables: loanwords written as one
         // word, and names of places and peoples.
-        static readonly HashSet<string> Loans = Telex.Words(@"
+        internal static readonly HashSet<string> Loans = Telex.Words(@"
+            điốt điôt hmông niê đak cuôr mlô êban ayun kpă kbuôr rơchăm triôt pênixilin ximen cuôr tẻh păh pắk matít okê đrô brô rađiô radiô phibrô xtăng xtơnhơ glixêrin
             rôma phanxicô bàlamôn nơtron prôton êlectron xyclôtrôn giêsu balô ôtô ôtômat môtô kilô kilôgam kilômét kilômet kilôoát lôgic lôgô lôcôt môtip môbilet
             micrô viđêô catalô garô carô cafê càfê lavabô gôrila rônêô đôla sôcôla sơmi bêtông prôtêin
             côngtenơ pêđan ghiđông vắcxin vácxin ôxy ôxi hiđrô hyđrô nitơ xôviết xôviêt xichlô ximăng
@@ -81,32 +87,38 @@ namespace XTyping
         static bool IsAscii(string word) => word.All(c => c < 128);
 
         // Chat spelling is deliberate: zậy, kưng, dzô, àh, fải, nkà.
+        static readonly HashSet<string> Chat = Telex.Words(@"
+            gòi gòy ròi òi òy rùi ùi zòi hơm hêm hẽm hem hổng hỏng hông hôg khôg khum lày nài nì cụa cóa nóa ngừi trùi chùi chời tềnh mềnh bợn chụy chuỵ thía đỵt nồn wá bít bik bít
+            mún bùn lun thui thoy hoy hoi iu iêu dìa zìa dzìa dị dzị dới zới dậy dzậy nhìu nhiu chìu hỉu bít cí nhoa nhé nha nhen hén nghen ún dỗi đíu đếu đách gét gề quớ chòi");
         static bool Slang(string low, string composed)
         {
+            if (Chat.Contains(Telex.Compose(low))) return true;
             if (composed.Length == 2 && composed[1] == 'h' && Untone(composed) != composed) return true;
             string rest = low.Substring(1);
             bool Reads(string keys) => Lexicon.Means(Telex.Compose(keys));
             return low.StartsWith("dz", StringComparison.Ordinal) && Reads("v" + low.Substring(2)) || low.StartsWith("dz", StringComparison.Ordinal) && Reads("d" + low.Substring(2)) ||
-                low[0] == 'z' && (Reads("v" + rest) || Reads("d" + rest) || Reads("gi" + rest)) || low[0] == 'k' && Reads("c" + rest) || low[0] == 'f' && Reads("ph" + rest) ||
+                low[0] == 'z' && (Reads("v" + rest) || Reads("d" + rest) || Reads("gi" + rest)) || low[0] == 'k' && Reads("c" + rest) || low[0] == 'f' && low.Length > 3 && !Apart.IsMatch(low) && Reads("ph" + rest) && Lexicon.Score(Telex.Compose("ph" + rest)) < Rare ||
                 low.Length > 2 && low[1] == 'k' && "cntgp".IndexOf(low[0]) >= 0 && Reads(low[0] + "h" + low.Substring(2));
         }
 
         // Keys no English word has: what is on screen, even misspelled, is closer to
         // what was meant than the bare keys.
-        bool Intended(string low, string composed)
+        bool Intended(string raw, string low, string composed)
         {
             int dd = low.IndexOf("dd", StringComparison.Ordinal);
             if (dd >= 0 && !low.Substring(0, dd).Any(c => Telex.IsVowel(c)) && composed.IndexOf('đ') >= 0) return true;
             if (low.Contains("uow") || low.Contains("uwow")) return true;
             // Only the tone is missing (biêt, đươc): it can still be added by going back.
-            if ("cpth".IndexOf(composed[composed.Length - 1]) >= 0 && Untone(composed) == composed &&
+            // Not Sapa, coto and WC, nor SATA and GAAP.
+            if (low.Length > 2 && !Apart.IsMatch(low) && !(raw.Length < 5 && raw == raw.ToUpperInvariant()) &&
+                "cpth".IndexOf(composed[composed.Length - 1]) >= 0 && Untone(composed) == composed &&
                 "sj".Any(mark => Lexicon.Means(Telex.Accent(composed, mark, false)))) return true;
             return false;
         }
 
         // Two vowel groups around a plain consonant: one syllable only if a mark was
         // typed very late. Together with a slip that is no longer credible.
-        static readonly System.Text.RegularExpressions.Regex Apart =
+        internal static readonly System.Text.RegularExpressions.Regex Apart =
             new System.Text.RegularExpressions.Regex("[aeiouy][sfrxjw]*[^aeiouysfrxjw]+[sfrxj]*[aeiouy]|([aeo])[sfrxj]\\1");
     }
 }

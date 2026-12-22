@@ -22,7 +22,11 @@ namespace XTyping
         const string Unlisted = @"ầy bứa bợp chạt chẹp chệt chĩn chỏn chỗi chộn chưn chựng châng cậm cắng cảy dáo dảnh dẩu dệch dịt diếc dóa dóm dóng dọng dôn dộc
             dợ duộc dùn dủi dừ đoàng đềnh đẹn đía đôm đước gách giạp giắc gìm hập hiếc hỗng hởn lếp loạch lũi lủa lứt náng nậy nẹ ngàu ngẳn nghía nghịu ngỏn ngưa nghệu
             nhính nhoàng nhúi niền nùn òn phảy phụp phừng phực quáu rãy riễu rõi rồn rựng sẹ tặn tớt thẩy thẽ trằm trày trít trụn trụp ùng vấu vẻo vếch vọi vưng xạch
-            xàng xáy xệp xọ mòm hẻn soàn trạt gụt phồ mám đỏi vịm";
+            xàng xáy xệp xọ mòm hẻn soàn trạt gụt phồ mám đỏi vịm
+            bặng bứ bừ bậm chảng choẹ chộ cuộng cóm cạu cộn cờn cốn dác dím díp dón dót dún dúng dắm dắng dặng dếch dệ dỏ dồ dồng dớn dờ dức dứng dựt đé đém đọn đóp đún đớ đềnh
+            ghình giắm giắn giẳn giàm hánh hỏ húm hẫu hị hoáng hủng hây kếu khàng khành khằng khẻo khiểng khoạng khới khụng khiệng kít kẻm lết liệc loắn mết moọc mự nháu nhảo nhày nhội nhù
+            nhấy nhướng nợp nự nuốc nênh ngoéo oăn pháy phạo phọng pít pông péc quéc roòng rệch rồm rột rở séo sể sệp thìu thùn trảnh trất trẳng tớn vòn vóng vũm vạnh vều vền vồi
+            xáu xóng xòng xơn xảnh xầu xỏng xố xụng xủng ẩng ậu ặp ệnh ệch ởn ờn nguẩy rợm khè nhởn vống hếch hãnh choạng nhẫy khểnh hỏn nẩy quẩy choẹt xoẹt nhoẻn nhoét chẫu ễnh rứa hỉ";
         static void Syllables(string prose, string subtitles, string titles, int least)
         {
             var dictionary = new HashSet<string>(File.ReadLines(titles).SelectMany(line => Regex.Matches(line.ToLowerInvariant(), @"\p{L}+")

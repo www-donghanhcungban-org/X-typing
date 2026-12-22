@@ -40,6 +40,7 @@
 =best
 =bets
 =bias
+=bins
 =bits
 =bongo
 =bongos
@@ -60,6 +61,7 @@
 =bow
 =bows
 =box
+=broom
 =bungs
 =buns
 =bur
@@ -109,6 +111,7 @@
 =cons
 =coo
 =coon
+=coons
 =coops
 =coors
 =coos
@@ -119,6 +122,8 @@
 =cots
 =cow
 =cows
+=creep
+=crepe
 =cums
 =cups
 =cur
@@ -143,19 +148,26 @@
 =deters
 =did
 =dieters
+=dims
 =dins
+=dips
 =dis
 =dix
 =docs
 =dodo
 =dodos
 =dodson
+=dons
 =dorm
 =dos
+=dots
 =dow
 =down
+=downs
 =dud
 =duds
+=dungs
+=duns
 =dust
 =dwarf
 =dwarfs
@@ -207,6 +219,7 @@
 =host
 =how
 =hows
+=hums
 =hurst
 =hus
 =huts
@@ -220,6 +233,8 @@
 =keeps
 =kens
 =khans
+=kits
+=kongo
 =lair
 =lairs
 =lama
@@ -294,8 +309,12 @@
 =mayas
 =mayra
 =mays
+=meets
 =menes
+=merest
 =mes
+=meters
+=metes
 =meuse
 =mir
 =mira
@@ -349,12 +368,14 @@
 =pans
 =paps
 =par
+=pecs
 =pee
 =per
 =perez
 =photos
 =pins
 =pisa
+=pits
 =quasi
 =quays
 =queen
@@ -412,7 +433,9 @@
 =see
 =seen
 =seeps
+=seer
 =sense
+=sere
 =serf
 =sets
 =sex
@@ -482,6 +505,7 @@
 =tots
 =tow
 =town
+=towns
 =tows
 =trajan
 =trams
@@ -518,6 +542,7 @@
 =wong
 =worst
 =wu
+=zoo
 aachen
 aaliyah
 aardvark
@@ -5603,7 +5628,6 @@ binnacles
 binocular
 binoculars
 binomials
-bins
 biochemicals
 biochemist
 biochemistry
@@ -6879,7 +6903,6 @@ brooked
 brooking
 brooklyn
 brooks
-broom
 brooms
 broomstick
 broomsticks
@@ -11513,7 +11536,6 @@ cooling
 coolly
 coolness
 cools
-coons
 coop
 cooped
 cooper
@@ -12250,7 +12272,6 @@ creek
 creeks
 creel
 creels
-creep
 creeper
 creepers
 creepier
@@ -12272,7 +12293,6 @@ creosote
 creosoted
 creosotes
 creosoting
-crepe
 crepes
 crescendo
 crescendos
@@ -14795,7 +14815,6 @@ dimmest
 dimness
 dimpled
 dimples
-dims
 dimwit
 dimwits
 dimwitted
@@ -14846,7 +14865,6 @@ diplomats
 dipped
 dipper
 dippers
-dips
 dipsomania
 dipsomaniac
 dipsomaniacs
@@ -15986,7 +16004,6 @@ donner
 donor
 donors
 donovan
-dons
 doodad
 doodads
 doodle
@@ -16067,7 +16084,6 @@ dotcom
 dotcoms
 doted
 dotes
-dots
 dotson
 dotted
 douala
@@ -16151,7 +16167,6 @@ downplays
 downpour
 downpours
 downright
-downs
 downscale
 downsize
 downsized
@@ -16525,14 +16540,12 @@ dungaree
 dungarees
 dunged
 dungeons
-dungs
 dunked
 dunkirk
 dunks
 dunned
 dunner
 dunnest
-duns
 duodena
 duodenal
 duodenum
@@ -25281,7 +25294,6 @@ humours
 humpbacks
 humphrey
 humps
-hums
 humus
 humvee
 hunchbacks
@@ -28744,7 +28756,6 @@ kitchenettes
 kitchens
 kitchenware
 kites
-kits
 kitsch
 kitschy
 kittenish
@@ -28852,7 +28863,6 @@ kohlrabi
 kohlrabies
 kojak
 kokomo
-kongo
 konrad
 kook
 kookaburra
@@ -31800,7 +31810,6 @@ meeting
 meetinghouse
 meetinghouses
 meetings
-meets
 megabytes
 megachurch
 megachurches
@@ -32001,7 +32010,6 @@ mere
 meredith
 merely
 meres
-merest
 meretricious
 merganser
 mergansers
@@ -32156,8 +32164,6 @@ meteors
 meter
 metered
 metering
-meters
-metes
 methinks
 methodism
 methodisms
@@ -37482,7 +37488,6 @@ pechora
 pecked
 pecks
 pecos
-pecs
 pectoral
 pectorals
 peculiar
@@ -38585,7 +38590,6 @@ pitifully
 pitiless
 pitilessly
 pitons
-pits
 pittances
 pitts
 pittsburgh
@@ -45659,7 +45663,6 @@ seems
 seepage
 seeped
 seeping
-seer
 seers
 seersucker
 sees
@@ -45947,7 +45950,6 @@ serbia
 serbian
 serbians
 serbs
-sere
 serena
 serenade
 serenaded
@@ -52397,7 +52399,6 @@ towing
 townes
 townhouse
 townhouses
-towns
 townsend
 townsfolk
 township
@@ -57909,7 +57910,6 @@ zollverein
 zoloft
 zombies
 zones
-zoo
 zoological
 zoologist
 zoologists

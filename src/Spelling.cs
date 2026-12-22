@@ -134,9 +134,20 @@ namespace XTyping
             if (raw.Length < 3 || Mixed(raw, word: Telex.Compose(low)) || Apart.IsMatch(low)) return null;
             string word = Telex.Compose(low);
             double own = Lexicon.Score(word, before);
-            if (Lexicon.Means(word) || Lexicon.Score(word) < Rare) return null;
+            if (Lexicon.Means(word) || Lexicon.Score(word) < Rare || Chat.Contains(word)) return null;
+            // khẽ khàng, vành vạnh, lẻo khẻo: the second half of a doubled word need not mean anything.
+            if (Echoes(before, word)) margin += Echo;
             string fix = Likely(low, word, before, out double total);
             return fix != null && total + Sure + margin < own ? Written(raw, fix) : null;
+        }
+        internal static double Echo = 10;
+        static bool Echoes(string before, string word)
+        {
+            string a = Untone(before), b = Untone(word);
+            int i = 0, j = 0;
+            while (i < a.Length && !Telex.IsVowel(a[i])) i++;
+            while (j < b.Length && !Telex.IsVowel(b[j])) j++;
+            return a.Length > 0 && (j > 0 && a.Substring(0, i) == b.Substring(0, j) || a.Substring(i) == b.Substring(j) && b.Length - j > 1);
         }
         static bool Closed(string low, string composed) =>
             // f, j and z never start a Vietnamese word: treat it as a name or foreign.

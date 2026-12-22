@@ -41,6 +41,7 @@ namespace XTyping
             }
             custom = pending;
         }
+        public string Matching(string raw) => MatchCase(raw, Telex.Compose(raw.ToLowerInvariant(), Modern));
         static string MatchCase(string source, string value)
         {
             if (source == source.ToUpperInvariant()) return value.ToUpperInvariant();
@@ -66,6 +67,9 @@ namespace XTyping
             if (IsForeign(raw)) return raw;
             // The one name in wide use that joins two syllables into a different one (Giếu).
             if (raw.Equals("gieesu", StringComparison.OrdinalIgnoreCase)) return MatchCase(raw, "giêsu");
+            // Two vowels of two syllables, not a tone: ôxi, ôxy.
+            if (raw.Equals("ooxi", StringComparison.OrdinalIgnoreCase)) return MatchCase(raw, "ôxi");
+            if (raw.Equals("ooxy", StringComparison.OrdinalIgnoreCase)) return MatchCase(raw, "ôxy");
             return Telex.Compose(raw, Modern);
         }
         // Keys that make Choose show exactly this word, or null. Lets a finished
@@ -106,7 +110,7 @@ namespace XTyping
         // Pasted text is read as Telex, word by word.
         public string Repair(string input) => Tokens.Replace(input.Normalize(), m =>
             Ascii.IsMatch(m.Value) && (custom.ContainsKey(m.Value) || !Telex.Valid(m.Value))
-                ? Correct(m.Value) ?? Choose(m.Value) : m.Value);
+                ? Correct(m.Value, name: char.IsUpper(m.Value[0])) ?? Choose(m.Value) : m.Value);
     }
 
     internal sealed class Edit
@@ -142,6 +146,8 @@ namespace XTyping
         bool verbatim = true; // raw is really what the user typed, not keys found by Spell
         // The last automatic correction, so one Backspace can take it back.
         string typed, corrected;
+        Past undone; // the word before that correction
+        bool kept; // the user took a correction back: leave the word alone
         Alphabet alphabet;
         public Session(Bilingual engine) { this.engine = engine; }
         public bool Active => raw.Length > 0;
@@ -159,7 +165,7 @@ namespace XTyping
         void Clear()
         {
             raw = shown = screen = "";
-            alternate = resumed = recased = plain = raised = false;
+            alternate = resumed = recased = plain = raised = kept = false;
             verbatim = true;
             typed = corrected = null;
         }
@@ -186,6 +192,10 @@ namespace XTyping
             Past last = past[past.Count - 1];
             if (--last.Gap > 0) { past[past.Count - 1] = last; return; }
             past.RemoveAt(past.Count - 1);
+            Restore(last);
+        }
+        void Restore(Past last)
+        {
             raw = last.Raw;
             shown = last.Shown;
             screen = last.Text;
@@ -201,6 +211,7 @@ namespace XTyping
         Edit Erase()
         {
             string target = screen.Substring(0, screen.Length - 1);
+            kept = false;
             string next = Legacy.Encode(target, alphabet);
             // One character may be two code units (VNI), so the key alone is not enough then.
             Edit changes = Edit.Between(shown, next);
@@ -259,6 +270,7 @@ namespace XTyping
         }
         string Result()
         {
+            if (!plain && !alternate && context.English == 0 && engine.Paired(raw, context.Previous)) return engine.Matching(raw);
             string best = plain || engine.Ambiguous(raw, out bool late) && context.Reads(raw, late) ? raw : engine.Choose(raw);
             return !alternate ? best : best == raw ? Telex.Compose(raw, engine.Modern) : raw;
         }
@@ -279,6 +291,7 @@ namespace XTyping
                 raised = capital;
             }
             typed = corrected = null;
+            kept = false;
             if (raw.Length >= 24)
             {
                 Edit undo = Literal();
@@ -297,7 +310,10 @@ namespace XTyping
                 if (corrected != null)
                 {
                     Edit undo = Edit.Between(corrected, typed);
-                    Reset();
+                    typed = corrected = null;
+                    if (past.Count > 0) past.RemoveAt(past.Count - 1);
+                    Restore(undone);
+                    kept = true;
                     return undo;
                 }
                 // Erasing ends literal mode, as after a mistyped digit.
@@ -336,7 +352,7 @@ namespace XTyping
         // back (Enter, a bracket), so a guess must be surer, and a Terminal gets none.
         public Edit Settle(char next = '\0', bool guess = false)
         {
-            string fix = !Active || alternate || !verbatim ? null : recased || next == '\'' && Bilingual.Contracted(raw) ? raw : Fix(Careful);
+            string fix = !Active || alternate || !verbatim || kept ? null : recased || next == '\'' && Bilingual.Contracted(raw) ? raw : Fix(guess || resumed ? Careful : Plain);
             if (fix != raw && (!guess || resumed || next == '\'')) fix = null;
             Edit changes = fix == null ? null : Edit.Between(shown, Legacy.Encode(fix, alphabet));
             // A bracket or an apostrophe does not end the sentence.
@@ -346,7 +362,9 @@ namespace XTyping
             context = sentence;
             return changes;
         }
-        const double Careful = 8;
+        // Where nothing is corrected, only a word that is surely Vietnamese (tôii) stays as it is
+        // on screen; for the others (masjid, firenze) the keys come back.
+        const double Careful = 8, Plain = 24;
         string Fix(double margin) => engine.Correct(raw, context.Previous, !raised, margin + context.English);
         // plain: an address bar or code, where a full stop is rarely the end of a sentence.
         public Edit Commit(char separator, bool plain = false)
@@ -373,7 +391,7 @@ namespace XTyping
             // A reopened word was edited on purpose: only the typed keys may come back there.
             // A full stop may sit inside an address, so a guess must be surer.
             Context earlier = context.Copy();
-            string fix = alternate || this.plain || !verbatim ? null : Fix(separator == '.' ? Careful : 0);
+            string fix = alternate || this.plain || !verbatim || kept ? null : Fix(separator != '.' ? 0 : plain && !resumed ? Plain : Careful);
             if (fix == null || (fix != raw && (resumed || plain && separator == '.')))
             {
                 context.Add(raw, screen);
@@ -392,6 +410,7 @@ namespace XTyping
             // Raw keys given back are what the user typed: there is nothing to undo.
             bool restored = fix == raw;
             context.Add(raw, fix);
+            undone = new Past { Raw = raw, Shown = shown, Text = screen, Code = alphabet, Before = earlier };
             Remember(raw, word, fix, earlier);
             Clear();
             if (!restored)

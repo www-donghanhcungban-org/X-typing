@@ -55,6 +55,7 @@ namespace XTyping
             lira kira paso pero tux tox nix pax sox rosen susi asif isa por
             her here room past harm lose loser losers laura lisa mama per chose dawn boom dust sons wars
             exe or mere choir tore gown gowns surf doris pets tens loans liars ops gas sense verse
+            foo fifa oxi
             doesn wasn isn aren weren wouldn couldn shouldn didn hadn haven ain mustn needn");
 
         // From src/english.txt: words that Telex changes into something Vietnamese
@@ -86,6 +87,15 @@ namespace XTyping
             for (int i = 1; i < raw.Length; i++) if (!char.IsUpper(raw[i])) return false;
             return true;
         }
+        // bánh test, bọ chest: after this word the keys are the Vietnamese word they also spell.
+        public bool Paired(string raw, string before)
+        {
+            if (!Foreign.Contains(raw) || Chosen.Contains(raw) && raw.Length < 4 || custom.ContainsKey(raw)) return false;
+            string low = raw.ToLowerInvariant(), word = Telex.Compose(low);
+            return Lexicon.Means(word) && Lexicon.Follows(before, word) || Twins.Contains(before + "+" + low);
+        }
+        // Pairs too rare to be counted: dơ dáy, lay dơn, phấn rôm.
+        static readonly HashSet<string> Twins = Telex.Words("dơ+days lay+down phấn+room nổi+room mọc+room bột+room");
         // Right before an apostrophe (hasn't, here's) the word is English even if it has a Vietnamese twin.
         // Few words only: the apostrophe may also close a quotation, 'cháo'.
         static readonly HashSet<string> Stems = Telex.Words("hasn here there how who");

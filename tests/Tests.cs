@@ -165,7 +165,7 @@ namespace XTyping
             for (int i = 0; i < 40; i++) b.Correct("nghhieenngqwrtpsdghkl".Substring(0, 8 + i % 13), "công");
             Eq(watch.ElapsedMilliseconds < 2000, true, "correction is quick " + watch.ElapsedMilliseconds / 40.0 + " ms");
             // A Terminal: only the typed keys come back, never a guess.
-            foreach (string pair in "kool=kool worldwide=worldwide tooii=tôii tieengs=tiếng for=for reets=rết".Split(' '))
+            foreach (string pair in "kool=kool worldwide=worldwide tooii=tôii tieengs=tiếng for=for reets=rết masjid=masjid firenze=firenze turfan=turfan miesje=miesje nwfp=nwfp".Split(' '))
             {
                 var session = new Session(b);
                 string screen = Type(session, "", pair.Split('=')[0]);
@@ -192,11 +192,38 @@ namespace XTyping
             }
             Eq(Type(new Session(b), "", "form \bs "), "forms ", "a reopened English word stays English");
             Eq(Type(new Session(b), "", "world \bs "), "worlds ", "a reopened English word can grow");
+            foreach (string word in "masjid firenze turfan nwfp main.py".Split(' '))
+            {
+                var bar = new Session(b);
+                string screen = Type(bar, "", word);
+                Edit dot = bar.Commit('.', true);
+                Eq(dot == null ? screen + "." : Apply(screen, dot), word + ".", "an address " + word);
+            }
+            // After Backspace took a correction back, the word can be typed on, and stays as it is.
+            foreach (string pair in "bieet \bs =biết |trieenx \b\bs =triế |nghanhf \b =nghành |nghanhf \b\b\bg =nghàg |khyoor \b\b\bs =khs ".Split('|'))
+                Eq(Type(new Session(b), "", pair.Split('=')[0]), pair.Split('=')[1], "after taking back " + pair);
+            foreach (string pair in ("Sapa=Sapa sapa=sapa SAPA=SAPA WC=WC wc=wc SATA=SATA GAAP=GAAP Coco=Coco topo=topo Janssen=Janssen Gerrard=Gerrard Hmoong=Hmông Niee=Niê " +
+                "foo=foo fifa=fifa fas=fas fari=fải oxi=oxi ooxi=ôxi ddioots=điốt gofi=gòi cuaj=cụa layf=lày howm=hơm nguwif=ngừi").Split(' '))
+                Eq(Type(new Session(b), "", "nhaf " + pair.Split('=')[0] + " "), "nhà " + pair.Split('=')[1] + " ", "names, terms and chat " + pair);
+            // A list of its own: the dictionary of the program cannot judge itself.
+            foreach (string phrase in Phrases.Split('|'))
+            {
+                string text = phrase.Trim().Normalize();
+                Eq(Type(new Session(b), "", string.Join(" ", text.Split(' ').Select(KeysFor)) + " "), text + " ", "a phrase");
+            }
+            // The tone typed right after the vowel, where the keys spell an English word.
+            foreach (string pair in "banhs test=bánh tét|bai test=bai test|chayj test=chạy test|dow days=dơ dáy|phaans room=phấn rôm|cais room=cái room|7 days=7 days".Split('|'))
+                Eq(Type(new Session(b), "", pair.Split('=')[0] + " "), pair.Split('=')[1] + " ", "the word before decides " + pair);
             b.AutoCorrect = false;
             Eq(Type(new Session(b), "", "kool "), "kôl ", "correction off keeps the reading");
             b.AutoCorrect = true;
         }
 
+        const string Phrases = @"nói khẽ khàng|đậu phọng|dầu phọng rang|bụi bậm|một cuộng rau|tròn vành vạnh|đỏ hây hây|nhìn dáo dác|ăn rở|thèm rở|sưng vều|da trắng ởn|cứng họng đớ lưỡi|chất nhày
+            |cự nự với khách|đi nờm nợp|ăn no bứ bụng|chạy vòn vọt|tiếng xủng xoảng|rồm rộp|lẻo khẻo|hắng dặng|đi khệnh khoạng|gập ghình|cá vền|lá nhội|nhí nháu|chổi sể|xe cút kít|vòng pít tông
+            |cốn thang|em mừng húm|rau dớn|buồn ngủ díp mắt|đi zô|xe đầu kéo rơ moọc|cong tớn lên|nằm chò hỏ|dối dá|dòm dỏ|cồn cộn|ngúng nguẩy|vàng khè|lảng vảng|chảng vảng|người hừ bừ
+            |da phay pháy|béo phệnh phạo|bệu rệch|láu xáu|xỏng xảnh|xí xố|lóng xóng|lơn xơn|sưng vều môi|trủng trẳng|thùn thụt|đầy ặp|bún thang|bọ chét|mẻ cá đé
+            |con hỏn đỏ|cười nhởn nhơ|xéc măng|bạc lót cổ dê|vuốt thu gót giày|lợn cắp nách|chẩm chéo|nậm pịa|khâu nhục|củ niễng|rau tầm bóp|tẩm quất|nẹt pô|phuộc xe";
         static string Type(Session session, string screen, string keys)
         {
             foreach (char c in keys)

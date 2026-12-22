@@ -70,7 +70,7 @@ SHA-256 của tệp đã thử là B83D49308336F12CA46D06287D8DB6E2CDC7A725D9A9D
 | Phép đo | 1.4.0 | 1.5.0 |
 | --- | --- | --- |
 | 9.868 từ thông dụng, số từ hỏng | 1.539 | 21 |
-| 46.691 từ, số từ hỏng | 8.151 | 196 |
+| 46.691 từ, số từ hỏng | 8.151 | 179 |
 | 9.868 từ, ra một từ tiếng Việt có thật | 540 | 207 |
 
 `dist/Tests.exe Lexicon <scowl/final>` tạo lại `src/english.txt` từ SCOWL 2020.12.07, từ và tên riêng tới cỡ 50.
@@ -82,18 +82,20 @@ SHA-256 của tệp đã thử là B83D49308336F12CA46D06287D8DB6E2CDC7A725D9A9D
 - [VSEC](https://arxiv.org/abs/2111.00640), 8.967 câu có lỗi do người viết thật, lấy từ [bản đã căn cặp](https://github.com/hongphat13/Vietnamese_Spelling_Correction).
 - [6.000 câu báo chí](https://github.com/tranhamduong/Vietnamese-Spelling-Correction-testset) có lỗi chèn tự động, gồm nhiều teencode (`nkà`, `tkành`) mà bộ gõ cố ý giữ.
 
-| 2.513 lỗi VSEC mà chữ sai không phải là từ | Trước D-014 | Sau D-014 |
+| 2.494 lỗi VSEC mà chữ sai không phải là từ | Trước D-014 | Sau D-014 |
 | --- | --- | --- |
-| Ra đúng từ | 26% | 72,9% |
+| Ra đúng từ | 26% | 72,1% |
 | Trả lại phím gốc | 10% | 2,2% |
-| Để nguyên chữ sai | 59% | 16,5% |
-| Ra một từ khác, cũng sai | 4% | 8,4% |
+| Để nguyên chữ sai | 59% | 17,5% |
+| Ra một từ khác, cũng sai | 4% | 8,3% |
 
-Phần để nguyên chủ yếu là từ gõ không dấu. Ngoài ra VSEC có 7.308 lỗi mà chữ sai lại là một từ có thật (`dung` thay cho `dùng`): bộ gõ không sửa loại này vì phải hiểu cả câu.
+Phần để nguyên chủ yếu là từ gõ không dấu. Ngoài ra VSEC có 7.327 lỗi mà chữ sai lại là một từ có thật (`dung` thay cho `dùng`): bộ gõ không sửa loại này vì phải hiểu cả câu.
 
 Hệ số trong `Spelling.cs` khớp bằng `dist/Tests.exe Tune <Viet74K> <en_50k> <văn bản> <cặp...>` với biến môi trường `XT_FIT=1`, trên một nửa dữ liệu. Ở nửa còn lại, 75% lỗi VSEC ra đúng; 1,4% từ nước ngoài không có trong danh sách bị đổi; 3,2% âm tiết của Viet74K bị đổi, phần lớn là lỗi gõ nằm sẵn trong Viet74K (`đườn`, `nược`).
 
-`dist/Tests.exe Syllables <văn bản Wikipedia> <vi_50k.txt> <mục từ Wiktionary> 4` tạo lại `src/syllables.txt`: 7.627 âm tiết, 75.219 cặp. `dist/Tests.exe Speed <cặp.tsv>`: mỗi từ chậm nhất 2,4 ms trong móc bàn phím, danh sách chiếm 6,2 MB bộ nhớ.
+`dist/Tests.exe Syllables <văn bản Wikipedia> <vi_50k.txt> <mục từ Wiktionary> 4` tạo lại `src/syllables.txt`: 7.735 âm tiết, 75.219 cặp. Sau đó chạy lại `Tests.exe Lexicon`, vì dấu `=` trong `src/english.txt` dựa vào bảng này. `dist/Tests.exe Speed <cặp.tsv>`: từ thường mất 0,01 ms, từ thật chậm nhất 2,4 ms, chuỗi rác 24 phím 12 ms trong móc bàn phím, danh sách chiếm 6,2 MB bộ nhớ.
+
+Từ láy hiếm có mặt trong từ điển (`khẽ khàng`, `vành vạnh`). Vì vậy một âm tiết lạ có cùng phụ âm đầu hoặc cùng vần với từ đứng trước chỉ bị đổi khi chắc hơn hẳn. Các từ có thật mà Wiktionary thiếu nằm ở `Unlisted` trong `tests/Lexicon.cs`; các cụm trong `Phrases` ở `tests/Tests.cs` giữ cho chúng không bị đổi.
 
 ## Gõ mọi âm tiết và văn bản thật ngày 23/12/2026
 
@@ -106,6 +108,7 @@ Hệ số trong `Spelling.cs` khớp bằng `dist/Tests.exe Tune <Viet74K> <en_5
 | 6 bài Wikipedia tiếng Việt | 44.584 | 40, là tên nước ngoài, lỗi chính tả có sẵn trong bài và từ trùng tiếng Anh | 3 |
 | 4 bài Wikipedia tiếng Anh | 28.016 | 174 | 14 |
 | Alice in Wonderland | 30.482 | 244 | 28 |
+| 58.843 cụm từ nhiều âm tiết của Viet74K | 145.302 | 100, phần lớn là lỗi gõ có sẵn (`cưỡì`, `ngườ`) và `gá`, `dăn` trùng tiếng Anh | không đo |
 
 ## Kiểm tra móc bàn phím ngày 23/12/2026
 

@@ -3931,7 +3931,7 @@ ghề 52 và7
 cọng 52 cỏ4
 khong 52
 tễ 52 học1 và8
-hây? 52
+hây 52
 trâm 52
 mải 52 mê4
 hổi 52
@@ -4432,7 +4432,7 @@ nãm? 55
 trạc 55
 khom 55
 dậm 55
-dúng? 55
+dúng 55
 nết 55
 hừng 55
 hầy 55
@@ -4956,7 +4956,7 @@ dõng 57
 xia 57
 tréo 57
 gong? 57
-nhày? 57
+nhày 57
 tậu 57
 chổng 57
 ghì 57
@@ -5040,9 +5040,9 @@ rảo 57
 thin 57
 bấu 57
 chù 57
-chảng? 57
+chảng 57
 rởm 57
-dớn? 58
+dớn 58
 ghẹ 58
 bỏi 58
 lừ 58
@@ -5133,7 +5133,7 @@ khum 58
 tuya 58
 dọ? 58
 hĩ 58
-kít? 58
+kít 58
 ngút 58
 quết 58
 rỏi 58
@@ -5260,7 +5260,7 @@ lé 58 màu0
 sù 58
 thủa 58
 vược 59
-dứng? 59
+dứng 59
 gơ 59
 khỉnh 59
 quít 59
@@ -5383,7 +5383,7 @@ diến? 59
 phắt 59
 xun 59
 bâu 59
-dồ? 59
+dồ 59
 dửng 59
 ghẽ 59
 nhạnh 59
@@ -5508,7 +5508,7 @@ giập 60
 giộp? 60
 nhền? 60
 tháu 60
-díp? 60
+díp 60
 ngâu 60
 toong 60
 vức 60
@@ -5576,7 +5576,7 @@ chóe 60
 dạc 60
 khiền 60
 nhiệp? 60
-pít? 60 tông0
+pít 60 tông0
 ry? 60
 rượi 60
 vục 60
@@ -5636,7 +5636,7 @@ roe? 60
 chành 60
 chủa? 60
 cỡm 60
-dồng? 60
+dồng 60
 hục 60
 khạng 60
 lọn 60
@@ -5822,7 +5822,7 @@ xề? 61
 bĩu 61
 bẫm 61
 bụ 61
-dón? 61
+dón 61
 dú 61
 dơn 61
 gúp? 61
@@ -5861,7 +5861,7 @@ lế? 61
 quị 61
 xư? 61
 chắng? 61
-cạu? 61
+cạu 61
 cẫng 61
 gới? 61
 hỉu? 61
@@ -5901,7 +5901,7 @@ nị? 61
 nụy? 61
 phít? 61
 phưởng? 61
-péc? 61
+péc 61
 pét? 61
 pía 61
 pẻng? 61
@@ -6031,7 +6031,7 @@ trằng? 62
 tởn 62
 vòa? 62
 vảo? 62
-xoẹt? 62
+xoẹt 62
 xộ? 62
 đừ 62
 béc 62
@@ -6140,7 +6140,7 @@ cão? 63
 duối? 63
 dìn 63
 dũi 63
-dờ? 63
+dờ 63
 gau 63
 giu 63
 giâm 63
@@ -6229,7 +6229,7 @@ thấn? 63
 tữ? 63
 vậu? 63
 vủa? 63
-xố? 63
+xố 63
 yều? 63
 õng 63
 ăm 63
@@ -6400,6 +6400,8 @@ dẩm 64
 dừ 64
 hoác 64
 hóp 64
+hị 64
+khiểng 64
 khuỵu 64
 kẻng 64
 loằng 64
@@ -6412,6 +6414,7 @@ nguẩy 64
 ngưa 64
 ngụa 64
 nhay 64
+phọng 64
 phỡn 64
 róm 64
 róng 64
@@ -6428,6 +6431,7 @@ xớt 64
 độp 64
 ẳng 64
 ếp 64
+ởn 64
 chây 64
 chã 64
 chẽn 64
@@ -6466,6 +6470,7 @@ cuông 64
 déo 64
 dôn 64
 dọi 64
+dựt 64
 gion 64
 giặn 64
 giổi 64
@@ -6477,6 +6482,7 @@ húi 64
 kháp 64
 khé 64
 khì 64
+khới 64
 khủ 64
 lìu 64
 lồm 64
@@ -6485,6 +6491,7 @@ mẹp 64
 nau 64
 ngam 64
 ngận 64
+nuốc 64
 nác 64
 nườm 64
 nượp 64
@@ -6493,8 +6500,10 @@ oăm 64
 phơn 64
 pài 64
 pó 64
+pông 64
 pả 64
 pụa 64
+roòng 64
 rư 64
 rạt 64
 sêu 64
@@ -6515,6 +6524,7 @@ xéc 64
 xọc 64
 ỗ 64
 ỳ 64
+bậm 65
 bệu 65
 dùn 65
 dọng 65
@@ -6528,6 +6538,7 @@ hằm 65
 hếch 65
 hổm 65
 khin 65
+khàng 65
 khướu 65
 khắng 65
 khỏng 65
@@ -6539,6 +6550,7 @@ ngàu 65
 ngủn 65
 nhây 65
 nhõi 65
+nhướng 65
 nhẳng 65
 nì 65
 nình 65
@@ -6556,6 +6568,8 @@ xoảng 65
 xục 65
 xủ 65
 đách 65
+đé 65
+đún 65
 đẹt 65
 ỉu 65
 ịt 65
@@ -6565,6 +6579,7 @@ bẹo 65
 bợt 65
 chệt 65
 cun 65
+giàm 65
 gại 65
 hỏm 65
 hỗm 65
@@ -6604,6 +6619,7 @@ lỡi 65
 lủa 65
 mèng 65
 môm 65
+mết 65
 nghí 65
 nghẹ 65
 nghễnh 65
@@ -6621,6 +6637,7 @@ rân 65
 rõi 65
 rật 65
 rếu 65
+rở 65
 sẹ 65
 sệ 65
 sụa 65
@@ -6632,9 +6649,11 @@ trã 65
 tuồi 65
 tén 65
 tỉm 65
+tớn 65
 tủn 65
 xoàn 65
 xoạch 65
+xóng 65
 xùi 65
 đoảng 65
 ọi 65
@@ -6644,13 +6663,16 @@ cháng 67
 chưn 67
 cổi 67
 dìa 67
+dún 67
 dứ 67
+dức 67
 gie 67
 gìm 67
 gíp 67
 gấy 67
 hiếc 67
 hoạnh 67
+hánh 67
 hẩng 67
 họe 67
 khúng 67
@@ -6705,6 +6727,7 @@ tớt 67
 tợp 67
 uýnh 67
 vày 67
+vòn 67
 vốc 67
 xôm 67
 xờm 67
@@ -6719,11 +6742,13 @@ xụ 67
 ụp 67
 búc 67
 bương 67
+bứ 67
 chêm 67
 chõng 67
 chẻo 67
 chệnh 67
 chộn 67
+cóm 67
 cảy 67
 củn 67
 diếc 67
@@ -6732,6 +6757,7 @@ déc 67
 dét 67
 dẩu 67
 dịa 67
+dỏ 67
 dử 67
 ghếch 67
 giát 67
@@ -6744,6 +6770,7 @@ găn 67
 gảnh 67
 hoải 67
 hẩu 67
+hủng 67
 khoeo 67
 khoong 67
 khoèo 67
@@ -6773,6 +6800,7 @@ ngỏng 67
 nhoàm 67
 nhuồn 67
 nhôi 67
+nhù 67
 nhịt 67
 nhồm 67
 nuốm 67
@@ -6794,9 +6822,11 @@ rài 67
 rười 67
 rượn 67
 rạm 67
+rệch 67
 rịn 67
 siểm 67
 sua 67
+séo 67
 sõng 67
 săng 67
 sỉnh 67
@@ -6804,6 +6834,7 @@ thoòng 67
 trõn 67
 trạn 67
 trảy 67
+trất 67
 trậm 67
 trắt 67
 trốt 67
@@ -6815,15 +6846,18 @@ tíu 67
 tóp 67
 tẽ 67
 vẻo 67
+vền 67
 vống 67
 xeng 67
 xàng 67
 xúa 67
+xơn 67
 xịu 67
 xửng 67
 ôông 67
 đẵn 67
 đồm 67
+đớ 67
 đủng 67
 ầu 67
 ệp 67
@@ -6839,17 +6873,21 @@ cươi 67
 cẫm 67
 củm 67
 dút 67
+dặng 67
 dết 67
+dệ 67
 dống 67
 dớp 67
 giẫy 67
 giắc 67
 gách 67
+hỏ 67
 hữ 67
 khoáy 67
 khớ 67
 kiễng 67
 kẽo 67
+kếu 67
 kệnh 67
 liểng 67
 lóm 67
@@ -6870,11 +6908,13 @@ nhuôm 67
 nhâu 67
 nhòng 67
 nhóp 67
+nhấy 67
 nhớm 67
 náng 67
 nường 67
 nẹt 67
 nọn 67
+nợp 67
 oặt 67
 phốc 67
 quởn 67
@@ -6896,14 +6936,17 @@ tướt 67
 tẻo 67
 tịu 67
 vêu 67
+vạnh 67
 vập 67
 vọi 67
 vổ 67
 xiểng 67
 xáy 67
 xúng 67
+xầu 67
 xớ 67
 xờ 67
+xủng 67
 ìn 67
 đểnh 67
 ũ 67
@@ -6925,6 +6968,7 @@ bạu 67
 bảu 67
 bấng 67
 bặn 67
+bặng 67
 bẻng 67
 bếu 67
 bều 67
@@ -6936,6 +6980,7 @@ bồm 67
 bờn 67
 bợp 67
 bứu 67
+bừ 67
 bửn 67
 choàm 67
 choèn 67
@@ -6967,8 +7012,10 @@ chỏi 67
 chỏn 67
 chốp 67
 chổm 67
+chộ 67
 chủn 67
 chựng 67
+cuộng 67
 câng 67
 côống 67
 cướng 67
@@ -6978,9 +7025,12 @@ cẫu 67
 cắng 67
 cặt 67
 cọm 67
+cốn 67
 cồm 67
+cộn 67
 cớn 67
 cớt 67
+cờn 67
 cợn 67
 diếu 67
 doành 67
@@ -6988,14 +7038,20 @@ duềnh 67
 duốc 67
 duộc 67
 dàu 67
+dác 67
 dên 67
+dím 67
 dóa 67
 dóm 67
+dót 67
 dĩn 67
 dượi 67
 dảnh 67
+dắm 67
+dắng 67
 dẳn 67
 dẹm 67
+dếch 67
 dềnh 67
 dệch 67
 dệu 67
@@ -7004,6 +7060,7 @@ dịt 67
 dợn 67
 dủi 67
 ghèn 67
+ghình 67
 ghín 67
 ghính 67
 ghểnh 67
@@ -7026,8 +7083,11 @@ giạp 67
 giảnh 67
 giảu 67
 giấn 67
+giắm 67
+giắn 67
 giắng 67
 giằm 67
+giẳn 67
 giẵm 67
 giẹo 67
 giẹp 67
@@ -7062,6 +7122,7 @@ gụt 67
 gứng 67
 hiếng 67
 hoai 67
+hoáng 67
 hoáy 67
 hoăng 67
 hoảnh 67
@@ -7070,8 +7131,10 @@ hoẹt 67
 hoẻn 67
 huếch 67
 huếnh 67
+húm 67
 hũm 67
 hẩy 67
+hẫu 67
 hẹc 67
 hẻn 67
 hểnh 67
@@ -7085,8 +7148,11 @@ hụi 67
 hụm 67
 hủn 67
 hừa 67
+khiệng 67
 khoăm 67
+khoạng 67
 khoẻo 67
+khành 67
 khào 67
 kháy 67
 khèng 67
@@ -7097,12 +7163,15 @@ khôống 67
 khĩnh 67
 khươn 67
 khạ 67
+khằng 67
 khẳn 67
 khặc 67
+khẻo 67
 khề 67
 khểnh 67
 khệ 67
 khục 67
+khụng 67
 khụt 67
 khứng 67
 khừ 67
@@ -7111,14 +7180,17 @@ khự 67
 kéc 67
 kìn 67
 kĩu 67
+kẻm 67
 kếnh 67
 kỉm 67
 kịn 67
+liệc 67
 loàng 67
 loán 67
 loăn 67
 loạc 67
 loạch 67
+loắn 67
 loắt 67
 luôm 67
 luấn 67
@@ -7148,6 +7220,7 @@ lờm 67
 lủm 67
 lựng 67
 moay 67
+moọc 67
 muồm 67
 mám 67
 mâng 67
@@ -7167,6 +7240,7 @@ mụng 67
 mụp 67
 mủm 67
 mứu 67
+mự 67
 nghiu 67
 nghẽo 67
 nghều 67
@@ -7244,6 +7318,7 @@ nhoạng 67
 nhoẻn 67
 nhui 67
 nháng 67
+nháu 67
 nhâng 67
 nhính 67
 nhóa 67
@@ -7257,6 +7332,7 @@ nhơm 67
 nhạng 67
 nhạp 67
 nhạu 67
+nhảo 67
 nhầu 67
 nhẳn 67
 nhẵng 67
@@ -7271,12 +7347,14 @@ nhịu 67
 nhỏn 67
 nhỏng 67
 nhốc 67
+nhội 67
 nhời 67
 nhởi 67
 nhụng 67
 nhủn 67
 niệt 67
 nuộc 67
+nênh 67
 nính 67
 níp 67
 nòm 67
@@ -7295,10 +7373,12 @@ nỏm 67
 nốp 67
 nồ 67
 nỗng 67
+nự 67
 oàm 67
 oàng 67
 oành 67
 oóng 67
+oăn 67
 oăng 67
 oạch 67
 oạp 67
@@ -7311,6 +7391,7 @@ phiệu 67
 phua 67
 phuồm 67
 phành 67
+pháy 67
 phây 67
 phèng 67
 phính 67
@@ -7322,6 +7403,7 @@ phũng 67
 phưng 67
 phược 67
 phượu 67
+phạo 67
 phắp 67
 phặng 67
 phẹc 67
@@ -7359,6 +7441,7 @@ quáu 67
 quáy 67
 quã 67
 quèo 67
+quéc 67
 quén 67
 quých 67
 quăm 67
@@ -7414,8 +7497,10 @@ rịp 67
 rọn 67
 rọng 67
 rỏm 67
+rồm 67
 rồn 67
 rổn 67
+rột 67
 rớp 67
 rờm 67
 rởn 67
@@ -7436,7 +7521,9 @@ sật 67
 sặm 67
 sề 67
 sềnh 67
+sể 67
 sểnh 67
+sệp 67
 sỉa 67
 sỉu 67
 sịa 67
@@ -7452,10 +7539,12 @@ thuốn 67
 thuốt 67
 thuồn 67
 thuỗn 67
+thìu 67
 thòa 67
 thòm 67
 thùi 67
 thùm 67
+thùn 67
 thơn 67
 thưỡn 67
 thẩu 67
@@ -7497,10 +7586,12 @@ trũi 67
 trưỡng 67
 trạt 67
 trạy 67
+trảnh 67
 trảu 67
 trẩm 67
 trẩn 67
 trằm 67
+trẳng 67
 trặn 67
 trẹ 67
 trẹt 67
@@ -7549,14 +7640,18 @@ uồm 67
 uột 67
 uỳnh 67
 vèn 67
+vóng 67
+vũm 67
 vưng 67
 vưỡn 67
 vạp 67
 vẩu 67
 vậm 67
 vếch 67
+vều 67
 vịm 67
 vỏng 67
+vồi 67
 vửng 67
 xiến 67
 xiều 67
@@ -7567,9 +7662,12 @@ xoóc 67
 xoạt 67
 xuýp 67
 xuộm 67
+xáu 67
 xính 67
+xòng 67
 xõng 67
 xạch 67
+xảnh 67
 xất 67
 xẵng 67
 xẽo 67
@@ -7579,6 +7677,7 @@ xệp 67
 xệt 67
 xọ 67
 xọp 67
+xỏng 67
 xốn 67
 xồng 67
 xổi 67
@@ -7587,6 +7686,7 @@ xớn 67
 xớp 67
 xởi 67
 xợp 67
+xụng 67
 yêng 67
 yếng 67
 yểng 67
@@ -7596,20 +7696,26 @@ yểng 67
 đuých 67
 đuội 67
 đuột 67
+đém 67
 đìn 67
 đìu 67
 đía 67
+đóp 67
 đôm 67
 đạch 67
 đềnh 67
+đọn 67
 đợp 67
 đụi 67
 đụp 67
 ầng 67
+ẩng 67
 ẫm 67
 ậc 67
 ậm 67
 ậng 67
+ậu 67
+ặp 67
 ẹ 67
 ẻn 67
 ẽ 67
@@ -7618,6 +7724,7 @@ yểng 67
 ễ 67
 ệ 67
 ệch 67
+ệnh 67
 ọ 67
 ỏ 67
 ỏn 67
@@ -7625,6 +7732,7 @@ yểng 67
 ộn 67
 ớm 67
 ớp 67
+ờn 67
 ỡ 67
 ợi 67
 ử 67

@@ -39,17 +39,22 @@ namespace XTyping
         public static double Score(string word, string before)
         {
             double alone = Score(word);
-            if (alone == Unknown || !followers.TryGetValue(before, out string line)) return alone;
-            double chance = 0.4 * Math.Exp(-alone / 4);
+            if (alone == Unknown) return alone;
+            int pair = Pair(before, word);
+            if (pair < 0) return followers.ContainsKey(before) ? alone - 4 * Math.Log(0.4) : alone;
+            return -4 * Math.Log(0.4 * Math.Exp(-alone / 4) + 0.6 * Math.Exp(-pair / 4.0));
+        }
+        // Whether the two are often seen together: bánh tét, bọ chét.
+        public static bool Follows(string before, string word) => Pair(before, word) >= 0;
+        static int Pair(string before, string word)
+        {
+            if (!followers.TryGetValue(before, out string line)) return -1;
             int at = line.IndexOf(" " + word, StringComparison.Ordinal);
             while (at >= 0 && !char.IsDigit(line[at + 1 + word.Length])) at = line.IndexOf(" " + word, at + 1, StringComparison.Ordinal);
-            if (at >= 0)
-            {
-                int score = 0;
-                for (int i = at + 1 + word.Length; i < line.Length && char.IsDigit(line[i]); i++) score = score * 10 + line[i] - '0';
-                chance += 0.6 * Math.Exp(-score / 4.0);
-            }
-            return -4 * Math.Log(chance);
+            if (at < 0) return -1;
+            int score = 0;
+            for (int i = at + 1 + word.Length; i < line.Length && char.IsDigit(line[i]); i++) score = score * 10 + line[i] - '0';
+            return score;
         }
     }
 }
