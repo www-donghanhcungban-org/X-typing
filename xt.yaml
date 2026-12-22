@@ -35,6 +35,7 @@ merge_risk_paths: "" # glob thêm vào đường dẫn nhạy cảm (ngoại l�
 merge_hard_exceptions: auto
 # delivery_phase xác định pha build hoặc harden. Review merge được cấu hình ở merge_review (ADR-0079).
 delivery_phase: build
+# parallel: off               # khoá lùi (ADR-0075): vắng = `loop status` giao đợt song song khi ≥ 2 task sẵn sàng có `files:` không giao
 # max_rethink: 1              # trần `pr rethink` mỗi PR (ADR-0061): hết → `pr next` trả `split-or-close`; 0 = không trần; PR cắt bản miễn; lấy mức chặt hơn với nhánh đích
 # review_identity: ""         # khi review required, chỉ dấu của tài khoản này mở được merge (T-1508)
 # author_model_family: ""     # reviewer năng lực cao hơn tác giả: bậc model cao hơn, cùng họ thì effort cao hơn (ci-check kiểm)
@@ -63,6 +64,7 @@ preview_smoke: ""
 stage_approval: agent # agent tự nghiệm thu giai đoạn (`stage approve` bản trình còn nguyên — ADR-0069, chủ dự án 2026-11-04); human = chỉ người ngoài phiên agent (ADR-0058). Có hiệu lực khi cả cây lẫn bản đã commit ở nhánh chính khai
 claude_min_version: "" # doctor cảnh báo khi Claude Code thấp hơn (LOOP-HARNESS-026)
 ai_attribution: "" # forbid = guard chặn commit/PR ghi tên model hay URL phiên AI (LOOP-HARNESS-027)
+tmp_prefix: "" # `xt.py tmp-clean` chỉ dọn <thư mục tạm>/<tiền tố>* của dự án này (vd xw-); trống ở dự án đích (có .xtemplates/) = `tmp-clean` từ chối (exit 2) — `xt-` là tiền tố của chính khung, khai riêng của dự án (D-729, AUD-HAR-725)
 pr_title_check: "" # off = không đòi tiêu đề PR `<type>(scope): mô tả` ≤ 100 ký tự
 harness_permissions: "" # own = install.py giữ quyền của dự án (không thêm allow/deny khung); lệnh hook khung theo dạng dự án đang dùng (có ${CLAUDE_PROJECT_DIR} → tuyệt đối, không → `bash .claude/hooks/x.sh`) — ADR-0073
 dev: "python3 build.py Run"
@@ -72,3 +74,7 @@ dev: "python3 build.py Run"
 # merge_queue_stall_minutes: 120
 # field_export: ""
 # acceptance_paths: "" # file/thư mục nghiệm thu cách nhau bằng dấu cách, khoá bằng xt.py acceptance lock
+
+# Khoá mới của khung (bản 3.48.0 (fe1032c9)) — bật bằng cách bỏ "# "; vắng khoá = hành vi cũ
+# merge_actor: steward
+# tmp_prefix: "" # `xt.py tmp-clean` chỉ dọn <thư mục tạm>/<tiền tố>* của dự án này (vd xw-); trống ở dự án đích (có .xtemplates/) = `tmp-clean` từ chối (exit 2) — `xt-` là tiền tố của chính khung, khai riêng của dự án (D-729, AUD-HAR-725)
