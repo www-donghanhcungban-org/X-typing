@@ -5,7 +5,7 @@ Bộ gõ tiếng Việt cho Windows 10/11 x64. Gõ ngoại tuyến, có ô soạ
 ## Bắt đầu
 
 1. Mở **X-Typing.exe** với quyền người dùng thường. Máy cần .NET Framework 4.8.
-2. Đặt bàn phím Windows thành **ENG (US)**. Tạm tắt UniKey, EVKey hoặc bộ gõ khác nếu đang chạy.
+2. Đặt bàn phím Windows thành **ENG (US)** hoặc bố cục Latin khác có đủ phím A–Z. Tạm tắt UniKey, EVKey hoặc bộ gõ khác nếu đang chạy.
 3. X-Typing chỉ có **tiếng Việt (Telex)**, đang bật hoặc đang tắt. Gõ `Tieengs Vieetj` để nhận **Tiếng Việt**. Nhấn **Ctrl+Space**, dùng menu khay hoặc ô **Tiếng Việt** để tắt và bật lại. Khi tắt, mọi phím đi thẳng đến ứng dụng. Trạng thái được lưu cho lần mở sau.
 4. X-Typing tự bật gõ toàn hệ thống khi mở. Bấm **X** hoặc **Alt+F4** để ẩn cửa sổ. Bộ gõ và Ctrl+Space vẫn hoạt động nếu đang bật gõ toàn hệ thống. Nhấp đúp biểu tượng V (– khi tắt tiếng Việt) (X khi tắt gõ ngoài) ở khay hệ thống để mở lại.
 5. Nhấp phải biểu tượng khay và chọn **Thoát hoàn toàn** để tắt ứng dụng. Bỏ chọn **Chạy nền khi đóng cửa sổ** nếu muốn nút X tắt hẳn ứng dụng. Tùy chọn được lưu cho lần mở sau. Chọn **Khởi động cùng Windows** để tự chạy ở khay khi đăng nhập. Windows dùng tham số `--tray` để bật bộ gõ ngay trong nền mà không hiện cửa sổ. Giữ tệp EXE tại vị trí đã chọn.
@@ -36,19 +36,21 @@ Thoát bản cũ từ khay hệ thống trước khi mở bản mới. Chọn Un
 
 | Phím / thao tác | Kết quả |
 | --- | --- |
-| Từ gõ sai rồi dấu cách: `tooii`, `dduocwcj`, `khoonggg` | tôi, được, không |
+| Từ gõ sai rồi dấu cách: `dduowfg`, `bieet`, `nghanhf`, `trieenx` | đường, biết, ngành, triển |
 | Backspace ngay sau khi từ được tự sửa | Trả lại chữ đã gõ, bỏ dấu cách |
 | `tieengs`, `tieesng`, `tienges` | tiếng |
-| `dduwowngf`, `dduowngf`, `duongwwfd` | đường |
+| `dduwowngf`, `dduowngf`, `dduwongf`, `duongwwfd` | đường |
+| `cuuws` hoặc `cuwus`, `guiwr` hoặc `guwir` | cứu, gửi |
 | `nguyeenx`, `luyeenj` | nguyễn, luyện |
 | `aa aw ee oo ow uw dd` | â ă ê ô ơ ư đ |
 | `s f r x j`, `z` | Sắc, huyền, hỏi, ngã, nặng, bỏ thanh |
 | Ctrl+Space | Tắt / bật tiếng Việt |
 | Gõ lặp phím dấu: `ass`, `aaa`, `eee`, `ddd`, `ww` | as, aa, ee, dd, w |
 | F9 khi đang gõ một từ | Đổi giữa phím gốc và cách hiểu Telex |
-| Backspace | Lùi một phím trong từ đang ghép |
+| Backspace | Xóa một chữ đang thấy, kèm dấu của nó: `tieengs` rồi Backspace ra tiến |
 | Gõ `chao`, dấu cách, Backspace, `f` | chào |
-| `reset`, `test`, `user`, `windows` | Giữ nguyên tiếng Anh |
+| `google`, `school`, `reset`, `windows` | Giữ nguyên tiếng Anh |
+| `HDDQT`, `QDD` | HĐQT, QĐ |
 | Dán `tooi cos` rồi bấm **Sửa đoạn đã dán** | tôi có |
 
 ### Thêm dấu sau khi đã gõ xong
@@ -57,11 +59,28 @@ Xóa lùi qua dấu cách (hoặc `, . ; : ! ?`) về cuối từ vừa gõ rồ
 
 ### Từ tiếng Anh
 
-Một danh sách từ tiếng Anh hay bị Telex biến dạng (`reset`, `test`, `user`, `file`, `password`…) được giữ nguyên ngay khi gõ. F9 đổi sang cách đọc tiếng Việt, ví dụ `reset` thành rết (hoặc gõ `reets`). Từ khác nếu ghép ra thứ không phải âm tiết tiếng Việt sẽ được trả lại phím gốc khi gõ dấu cách, khi bật **Tự sửa từ sai**. Từ không có trong danh sách mà trùng một âm tiết đúng (`last` = lát) vẫn đọc theo Telex; thêm vào **Từ điển riêng** nếu muốn giữ nguyên.
+Khoảng 57.000 từ và tên riêng tiếng Anh mà Telex sẽ làm biến dạng (`google`, `school`, `book`, `reset`, `Oxford`…) được giữ nguyên ngay khi gõ. F9 đổi sang cách đọc tiếng Việt, ví dụ `reset` thành rết (hoặc gõ `reets`).
+
+Từ khác, khi gõ xong mà không phải âm tiết tiếng Việt và cũng không phải lỗi gõ nhận ra được, sẽ trở lại đúng các phím đã gõ. Việc này xảy ra ở dấu cách, dấu câu, ngoặc, Enter, Tab và cả trong Terminal, khi bật **Tự sửa từ sai**.
+
+Khi bật tiếng Việt, tiếng Việt được ưu tiên: phím gõ ra một từ tiếng Việt có nghĩa thì ra từ đó (`this` = thí, `last` = lát, `been` = bên, `see` = sê). Khi tắt bằng Ctrl+Space, mọi phím giữ nguyên. Có hai ngoại lệ. Thứ nhất, các từ mà trong văn bản tiếng Việt nghĩa tiếng Anh gặp nhiều hơn hẳn thì giữ tiếng Anh: `gas`, `room`, `town`, `test`, `days`. Thứ hai, khi các từ vừa gõ trước đó là tiếng Anh: `Internet of Things`, `Pro Max`, `the list of these`. Muốn đổi một từ thì bấm F9 ngay trong từ, hoặc thêm vào **Từ điển riêng** (`gas=gá`). Gõ lặp phím để hủy dấu vẫn dùng được: `tesst` ra test, `thiss` ra this.
+
+Viết tắt có Đ gõ `dd` ở bất kỳ đâu trước nguyên âm: `HDDQT` = HĐQT, `QDD` = QĐ. Vì vậy ổ cứng HDD gõ là `HDDD`.
+
+### Viết hoa đầu câu
+
+Bật sẵn; tắt bằng ô **Viết hoa đầu câu**, lựa chọn được nhớ. Chữ đầu dòng và chữ đầu sau `.`, `!`, `?` cùng dấu cách được viết hoa. Không viết hoa sau dấu ba chấm, từ viết tắt (`v.v.`, `vd.`, `Mr.`), số thập phân, địa chỉ web, email dạng `ten@` và tên có chữ số (`nam123`); `iOS`, `iPhone`, `eSIM` giữ nguyên. Email có dấu chấm ở đầu dòng (`ten.ho@`) vẫn bị viết hoa chữ đầu. Không muốn viết hoa thì xóa chữ đó rồi gõ lại, lần thứ hai được giữ chữ thường.
+
+Đầu dòng chỉ được nhận ra trong ô nhiều dòng, tài liệu và ô chat đọc được qua UI Automation, hoặc sau khi nhấn Enter ở một dòng có từ hai từ trở lên. Ô một dòng để trống (tên đăng nhập, mã) không bị viết hoa. Tính năng không chạy trong Terminal, thanh địa chỉ và các trình soạn mã thông dụng.
 
 ### Tự sửa từ sai
 
-Bật sẵn; tắt bằng ô **Tự sửa từ sai** hoặc menu khay. Khi gõ xong từ (dấu cách, `, ; : ! ?`), nếu từ không thể là một âm tiết tiếng Việt, X-Typing thử bỏ chữ thừa, đảo hai phím hoặc đổi sang phím bên cạnh và chọn âm tiết thông dụng gần nhất. Không sửa trong Terminal, từ dưới 3 phím, từ viết hoa giữa chừng, từ trong từ điển riêng hoặc khi cố ý gõ lặp phím dấu. Âm tiết đúng cấu trúc nhưng vô nghĩa hoặc sai chính tả (ví dụ `cảm ơm`) không được phát hiện. Từ mượn viết liền như `brao` có thể bị sửa; nhấn Backspace để lấy lại.
+Bật sẵn; tắt bằng ô **Tự sửa từ sai** hoặc menu khay, lựa chọn được nhớ cho lần mở sau. Khi gõ xong một từ không có nghĩa trong tiếng Việt, X-Typing tìm từ có khả năng nhất là từ bạn định gõ, dựa vào kiểu trượt tay, mức thông dụng của từ và từ đứng trước nó.
+
+- Sửa: thiếu, thừa, đảo hoặc nhầm một phím (`dduowfg` đường, `khoonggg` không), quên dấu thanh (`bieet` biết), nhầm hỏi ngã (`trieenx` triển), sai quy tắc c/k, g/gh, ng/ngh (`nghanhf` ngành).
+- Không sửa: từ có nghĩa dù hiếm (kể cả khi dùng nhầm chỗ, như `cảm ơm`), từ trong từ điển riêng, tên riêng tự viết hoa, từ gõ không dấu (`khong`), tiếng lóng cố ý như `zậy`, `kưng`, `dzô`, `fòng`.
+- Trước dấu chấm, Enter và ngoặc chỉ sửa khi rất chắc. Không đoán trong Terminal; ở thanh địa chỉ và trình soạn mã không đoán trước dấu chấm.
+- Đoán sai thì nhấn Backspace ngay để lấy lại chữ đã gõ. Không chắc thì trả lại phím gốc.
 
 **Rê chuột để gợi ý** được bật sẵn trong ô soạn. Dừng khoảng 0,4 giây trên từ, di chuột xuống danh sách gợi ý rồi bấm chọn. Chỉ lần xuất hiện dưới chuột được thay. Ctrl+Z hoàn tác trong ô soạn. Di chuột ra ngoài để đóng. Khi có vùng văn bản đang chọn, bỏ chọn trước.
 
@@ -107,3 +126,11 @@ Lệnh đầu kiểm tra mã, biên dịch `dist/X-Typing.exe`, chạy kiểm th
 ### Kiểm định trên Windows
 
 Chạy `python3 build.py All` để kiểm tra nguồn, biên dịch và chạy bộ kiểm thử gồm WinForms. Cần Windows x64, .NET Framework 4.8, .NET SDK 8 trở lên và Python 3.13 trở lên. Lệnh `./release-check.ps1` dùng Bash của Git for Windows để kiểm định trên Windows kể cả khi máy có WSL. Lệnh trả lại mã thoát của cổng phát hành và phục hồi PATH sau khi chạy.
+
+## Giấy phép dữ liệu
+
+`src/syllables.txt` (nhúng trong EXE) chỉ gồm số đếm và danh sách từ, theo giấy phép [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Nguồn: Wikipedia tiếng Việt và Wiktionary tiếng Việt (những người đóng góp), [FrequencyWords](https://github.com/hermitdave/FrequencyWords) của Hermit Dave, đếm từ OpenSubtitles.org.
+
+`src/english.txt` (nhúng trong EXE) lấy từ SCOWL 2020.12.07, http://wordlist.aspell.net, đã lọc còn các từ bị Telex thay đổi.
+
+> Copyright 2000-2018 by Kevin Atkinson. Permission to use, copy, modify, distribute and sell these word lists, the associated scripts, the output created from the scripts, and its documentation for any purpose is hereby granted without fee, provided that the above copyright notice appears in all copies and that both that copyright notice and this permission notice appear in supporting documentation. Kevin Atkinson makes no representations about the suitability of this array for any purpose. It is provided "as is" without express or implied warranty.

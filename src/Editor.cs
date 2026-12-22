@@ -10,6 +10,7 @@ namespace XTyping
         readonly Bilingual engine;
         public Alphabet Code { get; set; }
         int expectedCaret = -1;
+        readonly Sentence sentence = new Sentence();
 
         public Editor(Bilingual engine)
         {
@@ -35,6 +36,7 @@ namespace XTyping
         {
             expectedCaret = -1;
             session.Reset();
+            sentence.Forget();
         }
         protected override void OnMouseDown(MouseEventArgs e) { Forget(); base.OnMouseDown(e); }
         protected override void OnLostFocus(EventArgs e) { Forget(); base.OnLostFocus(e); }
@@ -46,6 +48,13 @@ namespace XTyping
                 Change(session.Toggle());
                 e.SuppressKeyPress = true;
                 return;
+            }
+            // The control inserts the new line before OnKeyPress is called.
+            if (e.KeyCode == Keys.Enter && !e.Control && !e.Alt && !ReadOnly && engine.Vietnamese &&
+                SelectionLength == 0 && SelectionStart == expectedCaret)
+            {
+                Edit settled = session.Settle('\0', true);
+                if (settled != null) Change(settled);
             }
             if (e.Control || e.Alt || e.KeyCode == Keys.Delete ||
                 (e.KeyCode >= Keys.PageUp && e.KeyCode <= Keys.Down)) Forget();
@@ -60,22 +69,46 @@ namespace XTyping
         public bool Feed(char key)
         {
             if (!engine.Vietnamese) { Forget(); return false; }
-            if (expectedCaret != SelectionStart || SelectionLength > 0) Forget();
+            if (expectedCaret != SelectionStart || SelectionLength > 0)
+            {
+                Forget();
+                string text = Text;
+                int caret = Math.Min(SelectionStart, text.Length), from = Math.Max(0, caret - 40);
+                sentence.Seed((from > 0 ? "\uFFFF" : "") + text.Substring(from, caret - from));
+            }
             if (!session.Active && !session.Literally && SelectionLength == 0 && Code == Alphabet.Unicode &&
                 "sfrxjzwaeod".IndexOf(char.ToLowerInvariant(key)) >= 0) Reopen(key);
-            Edit edit;
-            if (Bilingual.IsLatin(key)) edit = session.Letter(key, Code);
-            else if (key == '\b') edit = session.Backspace();
-            else if (char.IsDigit(key) || key == '@' || key == '_')
+            Edit edit = null;
+            bool active = session.Active;
+            if (char.IsLetter(key))
             {
-                edit = session.Literal();
-                edit.Insert += key;
+                if (sentence.Letter(key, !active) && engine.Capitals && !session.Literally) key = char.ToUpperInvariant(key);
+                if (sentence.Raised && session.Camel(key)) session.Lower();
+                if (Bilingual.IsLatin(key)) edit = session.Letter(key, Code, sentence.Raised);
+                else session.End();
+            }
+            else if (key == '\b')
+            {
+                edit = session.Backspace();
+                sentence.Erase(active, session.Active || session.Stranded);
             }
             else
             {
-                edit = null;
-                if (" ,.;:!?".IndexOf(key) >= 0) edit = session.Commit(key);
-                else session.End();
+                if (sentence.Unwanted(key, session.IsAddress)) session.Lower();
+                sentence.Other(key);
+                if (char.IsDigit(key) || key == '@' || key == '_')
+                {
+                    edit = session.Literal();
+                    edit.Insert += key;
+                }
+                else if (" ,.;:!?".IndexOf(key) >= 0) edit = session.Commit(key);
+                else
+                {
+                    edit = session.Settle(key, true);
+                    // Tab is left to the control.
+                    if (edit != null && char.IsControl(key)) { Change(edit); Forget(); return false; }
+                    if (edit != null) edit.Insert += key;
+                }
             }
             // The control handles the key itself and the caret moves by one.
             if (edit == null) { expectedCaret = SelectionStart + (key == '\b' ? -1 : 1); return false; }

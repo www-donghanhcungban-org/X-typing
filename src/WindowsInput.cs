@@ -56,6 +56,20 @@ namespace XTyping
         [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GuiInfo info);
         [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
         [DllImport("user32.dll")] static extern uint SendInput(uint count, Input[] inputs, int size);
+        [StructLayout(LayoutKind.Sequential)]
+        struct Message { public IntPtr Window; public uint Id; public IntPtr Key, Data; public uint Time; public int X, Y; }
+        [DllImport("user32.dll", EntryPoint = "GetMessageW")]
+        static extern int GetMessage(out Message message, IntPtr window, uint first, uint last);
+        [DllImport("user32.dll", EntryPoint = "PeekMessageW")]
+        static extern bool PeekMessage(out Message message, IntPtr window, uint first, uint last, uint remove);
+        [DllImport("user32.dll", EntryPoint = "PostThreadMessageW")]
+        static extern bool PostThreadMessage(uint thread, uint message, IntPtr key, IntPtr data);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+        [StructLayout(LayoutKind.Sequential)]
+        struct LastInput { public uint Size, Time; }
+        [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput info);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern short VkKeyScanEx(char key, IntPtr layout);
 
         sealed class Field
         {
@@ -64,12 +78,17 @@ namespace XTyping
             public string Font;
             public int Timestamp, Epoch;
             public bool Direct, Terminal, ExcelCell, ExcelEditor;
+            public bool Suggests; // completes what is typed with selected text
+            public bool Plain; // no capitals here: a terminal, an address bar or a code editor
+            public string Before; // text in front of the caret, null when unknown
             public int[] Identity;
         }
         readonly Callback keyboard, mouse;
         IntPtr keyboardHandle, mouseHandle;
+        Thread hooks;
+        uint hooksId;
         readonly int ownId = Process.GetCurrentProcess().Id;
-        readonly Session session;
+        readonly Session session; // touched only by the thread that receives keys
         readonly Bilingual engine;
         volatile Field current;
         int epoch, generation;
@@ -81,6 +100,8 @@ namespace XTyping
             finally { Monitor.Exit(wake); }
         }
         public Alphabet Target { get; set; }
+        // Keys sent by other programs are never composed. Only the hook test turns this on.
+        internal bool AcceptSimulated { get; set; }
         public bool Enabled => keyboardHandle != IntPtr.Zero;
         public string Status
         {
@@ -106,23 +127,47 @@ namespace XTyping
         public void Start()
         {
             if (Enabled) return;
-            IntPtr module = GetModuleHandle(null);
-            keyboardHandle = SetWindowsHookEx(13, keyboard, module, 0);
-            if (Enabled) mouseHandle = SetWindowsHookEx(14, mouse, module, 0);
-            if (keyboardHandle == IntPtr.Zero || mouseHandle == IntPtr.Zero)
+            Win32Exception error = null;
+            using (var ready = new ManualResetEvent(false))
             {
-                var error = new Win32Exception(Marshal.GetLastWin32Error());
-                Dispose();
-                throw error;
+                // Windows drops a hook whose thread stops answering, so the hooks never
+                // share a thread with the interface.
+                hooks = new Thread(() => Listen(ready,ref error)) { IsBackground = true, Name = "X-Typing hooks",
+                    Priority = ThreadPriority.Highest };
+                hooks.SetApartmentState(ApartmentState.STA);
+                hooks.Start();
+                ready.WaitOne();
             }
+            if (error != null) { hooks = null; throw error; }
             int id = Interlocked.Increment(ref generation);
             var thread = new Thread(() => Watch(id)) { IsBackground = true, Name = "X-Typing focus" };
             thread.SetApartmentState(ApartmentState.MTA);
             thread.Start();
         }
+        void Listen(ManualResetEvent ready,ref Win32Exception error)
+        {
+            hooksId = GetCurrentThreadId();
+            PeekMessage(out _,IntPtr.Zero,0,0,0); // creates the queue that Dispose posts to
+            IntPtr module = GetModuleHandle(null), pointer = IntPtr.Zero;
+            IntPtr keys = SetWindowsHookEx(13,keyboard,module,0);
+            if (keys != IntPtr.Zero) pointer = SetWindowsHookEx(14,mouse,module,0);
+            if (pointer == IntPtr.Zero)
+            {
+                error = new Win32Exception(Marshal.GetLastWin32Error());
+                if (keys != IntPtr.Zero) UnhookWindowsHookEx(keys);
+                ready.Set();
+                return;
+            }
+            mouseHandle = pointer;
+            keyboardHandle = keys;
+            ready.Set();
+            while (GetMessage(out _,IntPtr.Zero,0,0) > 0) { }
+            UnhookWindowsHookEx(keys);
+            UnhookWindowsHookEx(pointer);
+        }
+        // Safe from any thread: the next key sees a new epoch and forgets the word.
         public void Reset()
         {
-            session.Reset();
             Interlocked.Increment(ref epoch);
             current = null;
             RequestInspection();
@@ -131,8 +176,9 @@ namespace XTyping
         {
             Interlocked.Exchange(ref manual,null);
             Interlocked.Increment(ref generation);
-            if (keyboardHandle != IntPtr.Zero) UnhookWindowsHookEx(keyboardHandle);
-            if (mouseHandle != IntPtr.Zero) UnhookWindowsHookEx(mouseHandle);
+            Thread listener = hooks;
+            hooks = null;
+            if (listener != null && PostThreadMessage(hooksId,0x12,IntPtr.Zero,IntPtr.Zero)) listener.Join(1000);
             keyboardHandle = mouseHandle = IntPtr.Zero;
             Reset();
         }
@@ -264,15 +310,28 @@ namespace XTyping
             windowClass.StartsWith("Chrome_WidgetWin_",StringComparison.OrdinalIgnoreCase);
         int lastPid;
         string lastProcess;
-        bool IsChat(int pid,string cls)
+        // Only the focus thread asks, so the last answer needs no lock.
+        string ProcessOf(int pid)
         {
-            if (!cls.StartsWith("Chrome_WidgetWin_",StringComparison.OrdinalIgnoreCase)) return false;
             if (pid != lastPid)
             {
                 using (var app = Process.GetProcessById(pid)) lastProcess = app.ProcessName;
                 lastPid = pid;
             }
-            return IsChatHost(lastProcess,cls);
+            return lastProcess;
+        }
+        bool IsChat(int pid,string cls) =>
+            cls.StartsWith("Chrome_WidgetWin_",StringComparison.OrdinalIgnoreCase) && IsChatHost(ProcessOf(pid),cls);
+        // Up to 24 characters in front of the caret. A shorter answer means that the text starts there.
+        static string TextBefore(System.Windows.Automation.Text.TextPatternRange caret)
+        {
+            var range = caret.Clone();
+            range.MoveEndpointByRange(System.Windows.Automation.Text.TextPatternRangeEndpoint.End,caret,
+                System.Windows.Automation.Text.TextPatternRangeEndpoint.Start);
+            int moved = range.MoveEndpointByUnit(System.Windows.Automation.Text.TextPatternRangeEndpoint.Start,
+                System.Windows.Automation.Text.TextUnit.Character,-24);
+            string text = range.GetText(64);
+            return moved > -24 ? text : "\uFFFF" + text;
         }
         public bool ToggleDirect()
         {
@@ -316,7 +375,7 @@ namespace XTyping
             bool hasValue = element != null && element.TryGetCurrentPattern(ValuePattern.Pattern,out value);
             bool readOnly = hasValue && ((ValuePattern)value).Current.IsReadOnly;
             bool writableText = false;
-            string font = null;
+            string font = null, before = null;
             if (!terminal && element != null)
             {
                 try
@@ -330,6 +389,11 @@ namespace XTyping
                             object locked = ranges[0].GetAttributeValue(TextPattern.IsReadOnlyAttribute);
                             readOnly |= true.Equals(locked);
                             writableText = false.Equals(locked);
+                            // An empty one-line box may want a name or a code, so only documents
+                            // and multi-line boxes are read, and only before typing starts.
+                            // In Explorer they rename a file.
+                            if (allowDirect && Volatile.Read(ref composingEpoch) != version && cls != "CabinetWClass" && cls != "Progman" && cls != "WorkerW" && (type == ControlType.Document || chat ||
+                                (NativeEditor(ClassOf(focus)) && (GetWindowLong(focus,-16) & 4) != 0))) before = TextBefore(ranges[0]);
                             if (!direct) font = ranges[0].GetAttributeValue(TextPattern.FontNameAttribute) as string;
                         }
                     }
@@ -359,14 +423,45 @@ namespace XTyping
             if (hwnd != GetForegroundWindow() || focus != Focus(thread) || ProtectedEdit(focus) ||
                 (element != null && element.Current.IsPassword) ||
                 (!direct && !terminal && !chat && !FocusedEditor(element,focus,pid))) return null;
-            return new Field { ExcelCell = cell, ExcelEditor = editor, Identity = identity, Window = hwnd, Focus = focus, Font = font, Direct = direct, Terminal = terminal,
+            // The address bars of Chromium and Firefox.
+            bool suggests = element != null &&
+                (cls.StartsWith("Chrome_WidgetWin_",StringComparison.Ordinal) && element.Current.ClassName == "OmniboxViewViews" ||
+                 cls == "MozillaWindowClass" && element.Current.AutomationId == "urlbar-input");
+            bool plain = terminal || suggests || (allowDirect && IsCodeEditor(ProcessOf(pid)));
+            return new Field { Suggests = suggests, Plain = plain, Before = before, ExcelCell = cell, ExcelEditor = editor, Identity = identity, Window = hwnd, Focus = focus, Font = font, Direct = direct, Terminal = terminal,
                 Encoding = Legacy.FontCode(font), Timestamp = Environment.TickCount, Epoch = version };
         }
+        static uint LastInputTime()
+        {
+            var info = new LastInput { Size = (uint)Marshal.SizeOf(typeof(LastInput)) };
+            return GetLastInputInfo(ref info) ? info.Time : (uint)Environment.TickCount;
+        }
+        // Every UI Automation query costs time and leaves a little native memory behind,
+        // so an untouched computer is only checked now and then.
+        internal static bool Quiet(uint now,uint input,uint inspected) =>
+            unchecked(now - input) > 1500 && unchecked((int)(inspected - input)) > 1500 && unchecked(now - inspected) < 500;
         void Watch(int id)
         {
+            uint inspected = 0;
+            int inspectedEpoch = -1;
+            IntPtr inspectedWindow = IntPtr.Zero, inspectedFocus = IntPtr.Zero;
             while (Volatile.Read(ref generation) == id)
             {
                 int before = Volatile.Read(ref epoch);
+                IntPtr window = GetForegroundWindow(), focus = Focus(GetWindowThreadProcessId(window,out _));
+                uint now = (uint)Environment.TickCount;
+                if (before == inspectedEpoch && window == inspectedWindow && focus == inspectedFocus &&
+                    Quiet(now,LastInputTime(),inspected))
+                {
+                    Field same = current;
+                    if (same != null) same.Timestamp = (int)now;
+                    lock (wake) Monitor.Wait(wake,65);
+                    continue;
+                }
+                inspected = now;
+                inspectedEpoch = before;
+                inspectedWindow = window;
+                inspectedFocus = focus;
                 Field next = null;
                 try { next = engine.Vietnamese ? Inspect(true) : null; }
                 catch (Exception) { /* Provider closed, unsupported, or denied. Pass through. */ }
@@ -470,7 +565,15 @@ namespace XTyping
             if (OrderedNotepad(ClassOf(c.Window),ClassOf(c.Focus)))
                 return EmitNotepad(edit,c);
             var input = new List<Input>();
-            for (int i = 0; i < edit.Remove; ++i)
+            int remove = edit.Remove;
+            if (remove > 0 && Suggesting(c))
+            {
+                // The first Backspace would only clear the suggested text. A narrow space
+                // replaces it, so that every Backspace deletes a typed letter.
+                input.Add(Key(0, 0x202F, 4)); input.Add(Key(0, 0x202F, 6));
+                remove++;
+            }
+            for (int i = 0; i < remove; ++i)
             {
                 input.Add(Key(8, 0, 0)); input.Add(Key(8, 0, 2));
             }
@@ -482,6 +585,22 @@ namespace XTyping
             if (sent != input.Count) Reset();
             return sent != 0;
         }
+        static bool Suggesting(Field c) => c.Suggests || c.ExcelEditor || Completing(c.Focus);
+        // Selected text in a plain edit box while a word is being typed is a suggestion.
+        static bool Completing(IntPtr focus)
+        {
+            string cls = ClassOf(focus);
+            return (cls.Equals("Edit",StringComparison.OrdinalIgnoreCase) ||
+                cls.StartsWith("WindowsForms10.EDIT.",StringComparison.OrdinalIgnoreCase)) &&
+                ReadSelection(focus,0xB0,out int start,out int end,0x23,25,out _) != IntPtr.Zero && start != end;
+        }
+        // Sends the key that finished a word after the text it must follow.
+        static bool Press(int vk,int scan,bool extended)
+        {
+            uint flags = extended ? 1u : 0u;
+            var keys = new[] { Key((ushort)vk,(ushort)scan,flags), Key((ushort)vk,(ushort)scan,flags | 2) };
+            return SendInput(2,keys,StructureSize) != 0;
+        }
         IntPtr HandleMouse(int n, IntPtr message, IntPtr data)
         {
             if (n >= 0 && (message.ToInt32() == 0x201 || message.ToInt32() == 0x204 || message.ToInt32() == 0x207)) Reset();
@@ -489,32 +608,75 @@ namespace XTyping
             return CallNextHookEx(IntPtr.Zero, n, message, data);
         }
         int composingEpoch = -1;
-        internal static char Separator(int vk,bool shift)
+        readonly Sentence sentence = new Sentence();
+        bool placed; // sentence knows where the caret is in this epoch
+        Field line; // where Enter was pressed
+        int lineEpoch;
+        // Programs in which a capital after a new line would damage the text.
+        static readonly HashSet<string> CodeEditors = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+            "Code", "Code - Insiders", "VSCodium", "Cursor", "Windsurf", "Trae", "Kiro", "Antigravity", "devenv", "idea64", "pycharm64",
+            "webstorm64", "phpstorm64", "rider64", "clion64", "goland64", "rubymine64", "datagrip64", "studio64", "fleet", "zed",
+            "sublime_text", "notepad++", "atom", "eclipse", "netbeans64", "gvim", "emacs", "Ssms", "azuredatastudio", "dbeaver",
+            "pgAdmin4", "powershell_ise", "VBE7", "putty", "mintty", "WezTerm-gui", "alacritty", "Hyper", "Tabby", "Termius", "Warp", "MobaXterm", "ConEmu", "ConEmu64", "SecureCRT", "kitty", "Xshell", "acad", "SQLyog", "Postman" };
+        internal static bool IsCodeEditor(string process) => CodeEditors.Contains(process ?? "");
+        // The character a key types, among those that matter after a word. The layout
+        // decides, not the position of the key on a US keyboard.
+        internal static char Typed(int vk,bool shift,Func<char,short> scan)
         {
-            if (vk == 32) return ' ';
-            if (vk == 188 && !shift) return ',';
-            if (vk == 190 && !shift) return '.';
-            if (vk == 186) return shift ? ':' : ';';
-            if (vk == 191 && shift) return '?';
-            return vk == 49 && shift ? '!' : '\0';
+            if (vk == 32) return ' '; // with Shift held too
+            if (vk >= 0x60 && vk <= 0x69) return (char)('0' + vk - 0x60);
+            foreach (char c in " ,.;:!?@_0123456789\"'()[]{}<>/\\|-+=*&^%$#~`")
+            {
+                short key = scan(c);
+                if (key != -1 && (key & 0xFF) == vk && key >> 8 == (shift ? 1 : 0)) return c;
+            }
+            return '\0';
         }
-        static uint UsKey(int vk) => vk == 188 ? ',' : vk == 186 ? ';' : vk == 190 ? '.' : vk == 191 ? '/' : 0u;
-        bool ProcessKey(int vk)
+        // Enter, Tab, Space, digits, operators and punctuation; not the keys that move the caret.
+        internal static bool EndsWord(int vk) => vk == 9 || vk == 13 || vk == 32 || (vk >= 48 && vk <= 57) ||
+            (vk >= 0x6A && vk <= 0x6F) || (vk >= 0xBA && vk <= 0xC0) || (vk >= 0xDB && vk <= 0xDF) || vk == 0xE2;
+
+        bool ProcessKey(int vk,int scan = 0,bool extended = false)
         {
             // Shift and Caps Lock neither type nor move the caret.
             if (vk == 0x10 || vk == 0xa0 || vk == 0xa1 || vk == 0x14) return false;
+            int now = Volatile.Read(ref epoch);
+            if (now != composingEpoch) { session.Reset(); composingEpoch = now; placed = false; }
             var requested = Volatile.Read(ref manual);
-            if (requested != null && (GetForegroundWindow() != requested.Window || vk == 9 || vk == 13 || vk == 27))
-            { CancelDirect(); return false; }
+            if (requested != null && GetForegroundWindow() != requested.Window) { CancelDirect(); return false; }
+            // Enter again on an empty line is still the end of a line of text.
+            Field from = vk == 13 && (sentence.Prose || (line != null && lineEpoch == now)) ? current : null;
+            bool handled = Compose(vk,scan,extended,requested != null);
+            if (vk == 9 || vk == 13 || vk == 27)
+            {
+                // The next key may belong to another field.
+                if (requested != null) CancelDirect();
+                else if (current?.Terminal != true) Reset();
+                session.Reset();
+                line = from;
+                lineEpoch = Volatile.Read(ref epoch);
+            }
+            return handled;
+        }
+        // A key goes to the application unseen: whatever was known about the text is stale.
+        void Lose()
+        {
+            session.Reset();
+            sentence.Forget();
+            line = null;
+            // This key may have moved the caret or typed a letter: what was read before it is stale.
+            placed = true;
+        }
+        bool Compose(int vk,int scan,bool extended,bool direct)
+        {
             Field c = current;
             if (c == null || c.Window != GetForegroundWindow()) RequestInspection();
-            if (c == null || c.Direct != (requested != null) || !engine.Vietnamese || c.Epoch != Volatile.Read(ref epoch)
+            if (c == null || c.Direct != direct || !engine.Vietnamese || c.Epoch != Volatile.Read(ref epoch)
                 || unchecked((uint)(Environment.TickCount - c.Timestamp)) > 600 ||
                 c.Window != GetForegroundWindow())
-            { session.Reset(); return false; }
-            if (c.Epoch != composingEpoch) { session.Reset(); composingEpoch = c.Epoch; }
+            { Lose(); return false; }
             uint thread = GetWindowThreadProcessId(c.Window, out _);
-            IntPtr focus = Focus(thread);
+            IntPtr focus = Focus(thread), layout = GetKeyboardLayout(thread);
             if (focus != c.Focus && c.ExcelCell && !c.Direct && session.Active &&
                 IsExcelEditor(ClassOf(c.Window),ClassOf(focus)))
             {
@@ -524,37 +686,55 @@ namespace XTyping
                     Encoding = c.Encoding, Timestamp = c.Timestamp, ExcelEditor = true };
             }
             if (focus != c.Focus || ProtectedEdit(c.Focus)) { Reset(); return false; }
-            if ((vk >= 65 && vk <= 90 && !MatchesLayout(vk,MapVirtualKeyEx((uint)vk,2,GetKeyboardLayout(thread)))))
-            { session.Reset(); return false; }
-            if (vk == 9 || vk == 13 || vk == 27) { if (c.Terminal) session.Reset(); else Reset(); return false; }
-            if (Down(17) || Down(18) || Down(91) || Down(92)) { session.Reset(); return false; }
-            if (vk == 0x78 && session.Active && !Down(16)) return Emit(session.Toggle(), c);
-            if (vk == 8 && !Down(16)) return Emit(session.Backspace(), c);
+            if (vk >= 65 && vk <= 90 && !MatchesLayout(vk,MapVirtualKeyEx((uint)vk,2,layout)))
+            { Lose(); return false; }
+            if (vk == 27 || Down(17) || Down(18) || Down(91) || Down(92)) { Lose(); return false; }
+            if (!placed)
+            {
+                placed = true;
+                bool newLine = line != null && lineEpoch == c.Epoch && line.Window == c.Window && line.Focus == c.Focus &&
+                    SameIdentity(line.Identity,c.Identity);
+                // Enter may also have picked a suggestion or started a search. Then the text
+                // goes on, usually with a space.
+                sentence.Seed(c.Before ?? (newLine && vk >= 65 && vk <= 90 ? "" : null));
+                line = null;
+            }
+            bool shift = Down(16), active = session.Active;
+            if (vk == 0x78 && active && !shift) return Emit(session.Toggle(), c);
+            if (vk == 8 && !shift)
+            {
+                bool known = active || session.Remembers;
+                Edit erase = session.Backspace();
+                // Left to the application, the key would only clear the suggested text.
+                if (erase == null && known && Suggesting(c)) erase = new Edit { Remove = 1, Insert = "" };
+                sentence.Erase(active,session.Active || session.Stranded);
+                return Emit(erase, c);
+            }
             if (vk >= 65 && vk <= 90)
             {
-                bool upper = Down(16) ^ ((GetKeyState(20) & 1) != 0);
-                char key = (char)(upper ? vk : vk + 32);
-                var delta = session.Letter(key, Target == Alphabet.Auto ? c.Encoding : Target);
-                if (delta == null || (delta.Remove == 0 && delta.Insert == key.ToString())) return false;
+                bool upper = shift ^ ((GetKeyState(20) & 1) != 0);
+                char pressed = (char)(upper ? vk : vk + 32), key = pressed;
+                if (sentence.Letter(pressed,!active) && engine.Capitals && !c.Plain && !session.Literally) key = char.ToUpperInvariant(key);
+                if (sentence.Raised && session.Camel(pressed)) session.Lower();
+                var delta = session.Letter(key, Target == Alphabet.Auto ? c.Encoding : Target, sentence.Raised);
+                if (delta == null || (delta.Remove == 0 && delta.Insert == pressed.ToString())) return false;
                 return Emit(delta, c);
             }
-            if ((vk >= 48 && vk <= 57 && (!Down(16) || vk == 50)) || (vk == 189 && Down(16)))
+            char typed = Typed(vk,shift,ch => VkKeyScanEx(ch,layout));
+            if (sentence.Unwanted(typed,session.IsAddress)) session.Lower();
+            if (typed != '\0') sentence.Other(typed); else sentence.Forget();
+            Edit edit;
+            if (typed == '@' || typed == '_' || (typed >= '0' && typed <= '9')) edit = session.Literal();
+            else if (typed != '\0' && !c.Terminal && " ,.;:!?".IndexOf(typed) >= 0)
             {
-                Edit undo = session.Literal();
-                // Re-emit the separator after the correction so it cannot arrive first.
-                if (undo.Remove == 0 && undo.Insert.Length == 0) return false;
-                undo.Insert += vk == 189 ? '_' : Down(16) ? '@' : (char)vk;
-                return Emit(undo, c);
+                // The edit already ends with the separator.
+                edit = session.Commit(typed, c.Plain);
+                return edit != null && Emit(edit, c);
             }
-            // Commands must reach a terminal exactly as composed.
-            char separator = c.Terminal ? '\0' : Separator(vk,Down(16));
-            if (separator != '\0' && (UsKey(vk) == 0 || MapVirtualKeyEx((uint)vk,2,GetKeyboardLayout(thread)) == UsKey(vk)))
-            {
-                Edit fix = session.Commit(separator);
-                return fix != null && Emit(fix, c);
-            }
-            session.End();
-            return false;
+            else if (EndsWord(vk)) edit = session.Settle(typed, !c.Terminal && !c.Plain);
+            else { session.End(); return false; }
+            // Send the key again after the text, so that it cannot arrive first.
+            return edit != null && (edit.Remove > 0 || edit.Insert.Length > 0) && Emit(edit, c) && Press(vk,scan,extended);
         }
         IntPtr HandleKey(int n, IntPtr message, IntPtr data)
         {
@@ -568,14 +748,16 @@ namespace XTyping
                 }
                 if (n >= 0 && (message.ToInt32() == 0x100 || message.ToInt32() == 0x104))
                 {
-                    if ((Marshal.ReadInt32(data, 8) & 0x10) == 0)
+                    bool own = Marshal.ReadIntPtr(data, 16).ToInt64() == (long)Own.ToUInt64();
+                    if ((Marshal.ReadInt32(data, 8) & 0x10) == 0 || (AcceptSimulated && !own))
                     {
-                        if (ProcessKey(Marshal.ReadInt32(data))) return new IntPtr(1);
+                        if (ProcessKey(Marshal.ReadInt32(data),Marshal.ReadInt32(data,4),(Marshal.ReadInt32(data,8) & 1) != 0))
+                            return new IntPtr(1);
                     }
-                    else if (Marshal.ReadIntPtr(data, 16).ToInt64() != (long)Own.ToUInt64()) session.Reset();
+                    else if (!own) Lose();
                 }
             }
-            catch (Exception) { Reset(); }
+            catch (Exception) { session.Reset(); Reset(); }
             return CallNextHookEx(IntPtr.Zero, n, message, data);
         }
     }

@@ -53,6 +53,8 @@ def main():
              "/utf8output", "/nologo", "/deterministic+", "/optimize+", "/warn:4",
              "/warnaserror+", "/codepage:65001", f"/pathmap:{ROOT}=/_"]
     flags.extend(f"/reference:{runtime / ref}.dll" for ref in REFERENCES)
+    words = ["/resource:src/english.txt,XTyping.english.txt",
+             "/resource:src/syllables.txt,XTyping.syllables.txt"]
     Path("dist").mkdir(exist_ok=True)
     if task == "All":
         lint(sources + tests + tools)
@@ -64,17 +66,17 @@ def main():
         target = ROOT / ("src/UpdateKey.cs" if task == "Keygen" else "dist/X-Typing.exe")
         subprocess.run([str(ROOT / "dist" / "Release.exe"), task, str(key), str(target)], check=True)
     if task in ("All", "Check"):
-        subprocess.run([*flags, "/target:library", "/out:dist/check.dll", *sources], check=True)
+        subprocess.run([*flags, "/target:library", "/out:dist/check.dll", *words, *sources], check=True)
     if task in ("All", "Build", "Run"):
         # A signature belongs to one exact EXE.
         Path("dist/X-Typing.exe.sig").unlink(missing_ok=True)
         subprocess.run([*flags, "/target:winexe", "/main:XTyping.Program",
-                        "/out:dist/X-Typing.exe", "/win32manifest:app.manifest", *sources], check=True)
+                        "/out:dist/X-Typing.exe", "/win32manifest:app.manifest", *words, *sources], check=True)
     if task in ("All", "Test", "UI"):
         # CreateProcess does not find a relative path written with forward slashes.
         binary = str(ROOT / "dist" / ("UITest.exe" if task == "UI" else "Tests.exe"))
         subprocess.run([*flags, "/target:exe", "/debug:full", "/main:XTyping.Tests",
-                        f"/out:{binary}", *sources, *tests], check=True)
+                        f"/out:{binary}", *words, *sources, *tests], check=True)
         subprocess.run([binary, task], check=True)
     if task == "Run":
         subprocess.run([str(ROOT / "dist" / "X-Typing.exe")], check=True)
