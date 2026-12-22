@@ -18,7 +18,7 @@ namespace XTyping
         }
 
         static readonly string Samples = @"
-            two=tưo Two=Tưo TWO=TƯO tooi=tôi toio=tôi Tooi=Tôi TOOI=TÔI
+            two=two Two=Two TWO=TWO tooi=tôi toio=tôi Tooi=Tôi TOOI=TÔI
             chaof=chào oof=ồ xin=xin banj=bạn nguwowif=người nguowif=người nguoifw=người
             tieengs=tiếng tieesng=tiếng tiseeng=tiếng tienges=tiếng vieetj=việt Vieetj=Việt
             dduwowngf=đường duongwwfd=đường dduowngf=đường ddawng=đăng ddawtj=đặt
@@ -72,7 +72,7 @@ namespace XTyping
                 Eq(b.Correct(split[0]) ?? b.Choose(split[0]), split[1], "correct " + split[0]);
             }
             // Valid syllables, deliberate escapes, acronyms and short words are kept.
-            foreach (string word in "tooi as ban quyts ddawks lawks boss ko vs CAD dduocwCj xyzzy".Split(' '))
+            foreach (string word in "tooi as ban quyts ddawks lawks ko vs CAD dduocwCj xyzzy ass".Split(' '))
                 Eq(b.Correct(word), null, "keep " + word);
             b.AutoCorrect = false;
             Eq(b.Correct("dduocwcj"), null, "correction off");
@@ -111,10 +111,10 @@ namespace XTyping
             Eq(b.Choose("thuys"), "thuý", "modern y");
             var s = new Session(b);
             string shown = "";
-            foreach (char c in "two") shown = Apply(shown, s.Letter(c, Alphabet.Unicode));
-            Eq(shown, "tưo", "always Vietnamese");
-            Eq(shown = Apply(shown, s.Toggle()), "two", "raw keys");
-            Eq(shown = Apply(shown, s.Toggle()), "tưo", "back to Vietnamese");
+            foreach (char c in "huow") shown = Apply(shown, s.Letter(c, Alphabet.Unicode));
+            Eq(shown, "huơ", "Vietnamese by default");
+            Eq(shown = Apply(shown, s.Toggle()), "huow", "raw keys");
+            Eq(shown = Apply(shown, s.Toggle()), "huơ", "back to Vietnamese");
             s.Reset();
             Eq(s.Toggle(), null, "no last word");
             b.SetRules("tooi\nas=á\n");
@@ -122,6 +122,40 @@ namespace XTyping
             Eq(b.Choose("tooi"), "tooi", "raw rule");
             try { b.SetRules("ok\nbad?\n"); Eq(true, false, "bad config"); }
             catch (FormatException) { Eq(b.Choose("as"), "á", "atomic rules"); }
+        }
+
+        // Not Vietnamese and not a repairable slip: back to what was typed.
+        static void English(Bilingual b)
+        {
+            foreach (string word in ("google facebook school book good look tool available many music back time mail " +
+                "technology business process lesson boss coffee committee tomorrow different effort office issue " +
+                "ghana boston asus meters charts days best bates tanya mafia rolex Google GOOGLE JavaScript USB ISO DVD HTML JQuery zoom www doesn kool tweeting").Split(' '))
+                Eq(Type(new Session(b), "", word + " "), word + " ", "English " + word);
+            // Deliberate cancelling still gives the word it was meant to give.
+            foreach (string pair in "tesst=test fasst=fast lessson=lesson hass=has thiss=this forr=for boxx=box neww=new ass=as".Split(' '))
+                Eq(Type(new Session(b), "", pair.Split('=')[0] + " "), pair.Split('=')[1] + " ", "cancelled " + pair);
+            // Vietnamese that is not a plain syllable is not English either.
+            foreach (string pair in ("rooti=rôti aloo=alô bets=bét baloo=balô ootoo=ôtô kroong=krông HDDQT=HĐQT QDD=QĐ hdd=hđ hddd=hdd aa=â aw=ă bieet=biêt " +
+                "dduowc=đươc leeen=lên hocjj=học thuwwowng=thương chaoff=chào tieengss=tiếng dduowfg=đườg zaajy=zậy kuwng=kưng").Split(' '))
+                Eq(Type(new Session(b), "", pair.Split('=')[0] + " "), pair.Split('=')[1] + " ", "Vietnamese " + pair);
+            foreach (string word in "píc thíng lơng kíng bêc cong".Normalize().Split(' '))
+                Eq(Telex.Valid(word), word == "cong", "rhyme " + word);
+            // Enter, brackets and a Terminal: only the typed keys come back, never a guess.
+            foreach (string pair in "kool=kool worldwide=worldwide tooii=tôii tieengs=tiếng for=for reets=rết".Split(' '))
+            {
+                var session = new Session(b);
+                string screen = Type(session, "", pair.Split('=')[0]);
+                Edit settled = session.Settle();
+                Eq(settled == null ? screen : Apply(screen, settled), pair.Split('=')[1], "settle " + pair);
+                Eq(session.Settle(), null, "settle once");
+            }
+            Eq(Type(new Session(b), "", "kool."), "kool.", "restore before a full stop");
+            Eq(Type(new Session(b), "", "tooii."), "tôii.", "no guess before a full stop");
+            Eq(Type(new Session(b), "", "form \bs "), "forms ", "a reopened English word stays English");
+            Eq(Type(new Session(b), "", "world \bs "), "worlds ", "a reopened English word can grow");
+            b.AutoCorrect = false;
+            Eq(Type(new Session(b), "", "kool "), "kôl ", "correction off keeps the reading");
+            b.AutoCorrect = true;
         }
 
         static string Type(Session session, string screen, string keys)
@@ -138,9 +172,12 @@ namespace XTyping
         }
         static void Marks(Bilingual b)
         {
-            // A mark key typed last is ordinary Telex, never an English word.
-            foreach (string word in Bilingual.Foreign)
-                Eq("sfrxjw".IndexOf(word[word.Length - 1]) >= 0 && Telex.Valid(Telex.Compose(word)),false,"listed " + word);
+            // The English list never takes the usual keys of a common Vietnamese word.
+            var foreign = new System.Collections.Generic.HashSet<string>(Bilingual.Known.Select(KeysFor));
+            foreign.IntersectWith(Bilingual.Foreign);
+            Eq(string.Join(" ", foreign),"","listed Vietnamese words");
+            Eq(Bilingual.Foreign.Count > 20000 && Bilingual.Shared.Count > 200,true,"English list is embedded");
+            English(b);
             foreach (string pair in "how=hơ there=thể these=thế here=hể box=bõ lose=lóe".Split(' '))
                 Eq(b.Choose(pair.Split('=')[0]), pair.Split('=')[1], "kept Telex " + pair);
             // Foreign words survive typing, and F9 still offers the Vietnamese reading.
@@ -247,10 +284,25 @@ namespace XTyping
         }
         static void Compatibility()
         {
-            Eq(WindowsInput.Separator(32,false),' ',"space");
-            Eq(WindowsInput.Separator(188,true),'\0',"less-than");
-            Eq(WindowsInput.Separator(49,false),'\0',"digit one");
-            Eq(WindowsInput.Separator(49,true),'!',"exclamation");
+            // The same characters on a US and on a British keyboard, where @ has another key.
+            short Us(char c) => (short)(c >= '0' && c <= '9' ? c : c == ' ' ? 32 : c == ',' ? 188 : c == '.' ? 190 :
+                c == ';' ? 186 : c == ':' ? 0x1BA : c == '!' ? 0x131 : c == '?' ? 0x1BF : c == '@' ? 0x132 : c == '_' ? 0x1BD : -1);
+            short Uk(char c) => c == '@' ? (short)0x1C0 : Us(c);
+            Eq(WindowsInput.Typed(32,false,Us),' ',"space");
+            Eq(WindowsInput.Typed(188,true,Us),'\0',"less-than");
+            Eq(WindowsInput.Typed(49,false,Us),'1',"digit one");
+            Eq(WindowsInput.Typed(0x61,false,Us),'1',"numeric keypad");
+            Eq(WindowsInput.Typed(49,true,Us),'!',"exclamation");
+            Eq(WindowsInput.Typed(50,true,Us),'@',"US at sign");
+            Eq(WindowsInput.Typed(50,true,Uk),'\0',"British quotes");
+            Eq(WindowsInput.Typed(0xC0,true,Uk),'@',"British at sign");
+            foreach (int vk in new[] { 9, 13, 32, 57, 0xBD, 0xDE, 0xE2 }) Eq(WindowsInput.EndsWord(vk),true,"ends a word " + vk);
+            foreach (int vk in new[] { 8, 27, 37, 46, 65, 0x70 }) Eq(WindowsInput.EndsWord(vk),false,"does not end a word " + vk);
+            Eq(WindowsInput.Quiet(10000,2000,9800),true,"idle computer");
+            Eq(WindowsInput.Quiet(10000,2000,9400),false,"idle but due");
+            Eq(WindowsInput.Quiet(10000,9900,9950),false,"typing");
+            Eq(WindowsInput.Quiet(10000,8000,8100),false,"a page may still be loading when last inspected");
+            Eq(WindowsInput.Quiet(100,unchecked((uint)-3000),50),true,"clock wrap");
             Eq(WindowsInput.IsTerminal("CASCADIA_HOSTING_WINDOW_CLASS"),true,"Windows Terminal");
             Eq(WindowsInput.IsTerminal("ConsoleWindowClass"),true,"cmd");
             Eq(WindowsInput.IsTerminal("Chrome_WidgetWin_1"),false,"Electron");
@@ -273,6 +325,8 @@ namespace XTyping
                 Eq(WindowsInput.MatchesLayout(i,0x410),false,"other script");
             }
         }
+        static System.Collections.Generic.IEnumerable<CheckBox> Boxes(Control parent) =>
+            parent.Controls.Cast<Control>().SelectMany(c => c is CheckBox box ? new[] { box } : Boxes(c));
         static void Interface()
         {
             Application.EnableVisualStyles();
@@ -284,11 +338,15 @@ namespace XTyping
                 {
                     Eq(first.Pad.Feed('a'),true,"first run is Vietnamese");
                     first.ToggleVietnamese();
+                    foreach (var box in Boxes(first).Where(b => b.Text.StartsWith("Đặt dấu") || b.Text.StartsWith("Tự sửa")))
+                        box.Checked = !box.Checked;
                 }
                 using (var restored = new MainWindow(true,true,testKey))
                 {
                     Eq(restored.Pad.Feed('a'),false,"restore off before hidden startup");
                     restored.ToggleVietnamese();
+                    Eq(string.Join(" ",Boxes(restored).Where(b => b.Text.StartsWith("Đặt dấu") || b.Text.StartsWith("Tự sửa"))
+                        .OrderBy(b => b.Left).Select(b => b.Checked)),"True False","restore typing options");
                 }
                 using (var reopened = new MainWindow(true,false,testKey))
                     Eq(reopened.Pad.Feed('a'),true,"restore on");
@@ -403,10 +461,14 @@ namespace XTyping
         public static int Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
-            if (args.Length == 2 && args[0] == "Corpus") { Corpus(args[1]); return 0; }
+            if (args.Length == 3 && args[0] == "Soak") { WindowsInput.Soak(int.Parse(args[1]),int.Parse(args[2])); return 0; }
+            if (args.Length == 3 && args[0] == "Lexicon") { Lexicon(args[1],args[2]); return 0; }
+            if (args.Length > 1 && args[0] == "Corpus") { Corpus(args[1],args.Length > 2 ? args[2] : null); return 0; }
             Eq(MainWindow.ShouldHide(CloseReason.WindowsShutDown,true,false),false,"allow Windows shutdown");
             Eq(MainWindow.ShouldHide(CloseReason.ApplicationExitCall,true,false),false,"allow application exit");
             Eq(MainWindow.ShouldHide(CloseReason.UserClosing,false,false),false,"background disabled");
+            if (args.Length == 1 && args[0] == "LiveHook") return LiveHook();
+            if (args.Length == 2 && args[0] == "LiveOmnibox") return LiveOmnibox(args[1]);
             if (args.Length == 1 && args[0] == "BrowserFields") return BrowserFields();
             if (args.Length == 1 && args[0] == "LiveFields")
             {

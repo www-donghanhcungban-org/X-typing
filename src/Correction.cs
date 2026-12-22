@@ -69,7 +69,9 @@ namespace XTyping
             return rank;
         }
 
-        static readonly string[] Keyboard = { "qwertyuiop", "asdfghjkl", "zxcvbnm" };
+        internal static IEnumerable<string> Known => Rank.Keys;
+
+        static readonly string[] Keyboard ={ "qwertyuiop", "asdfghjkl", "zxcvbnm" };
         static bool Adjacent(char a, char b)
         {
             for (int row = 0; row < Keyboard.Length; row++)
@@ -110,63 +112,101 @@ namespace XTyping
                 yield return Tuple.Create(doubled ? 1 : 3, low.Remove(i, 1));
                 if (i + 1 < low.Length && low[i] != low[i + 1])
                     yield return Tuple.Create(2, low.Substring(0, i) + low[i + 1] + low[i] + low.Substring(i + 2));
-                for (char c = 'a'; c <= 'z'; c++)
+                // z would only strip the tone of what was typed.
+                for (char c = 'a'; c < 'z'; c++)
                     if (Adjacent(low[i], c))
                         yield return Tuple.Create(4, low.Substring(0, i) + c + low.Substring(i + 1));
             }
         }
 
         // Returns the text that should replace a finished word, or null to keep it.
+        // What Telex made of the keys is either Vietnamese, or one slip away from it,
+        // or it was never Vietnamese and the keys come back exactly as typed.
         public string Correct(string raw)
         {
-            if (!AutoCorrect || raw.Length < 3 || raw.Length > 24 || !Ascii.IsMatch(raw) ||
-                custom.ContainsKey(raw) || Foreign.Contains(raw))
-                return null;
+            if (!AutoCorrect || raw.Length < 2 || raw.Length > 24 || !Ascii.IsMatch(raw) ||
+                custom.ContainsKey(raw) || Foreign.Contains(raw)) return null;
+            string low = raw.ToLowerInvariant();
+            string composed = Telex.Compose(low, Modern);
+            // Untouched by Telex (many, calo), the letters ă and â, or abbreviations such as HĐ.
+            if (composed == low || composed.Length == 1 || !composed.Any(c => Telex.IsVowel(c))) return null;
+            if (Telex.Valid(composed) || Rank.ContainsKey(composed)) return null;
+            if (Loans.Contains(composed)) return null;
+            // tesst and forr: the mark was cancelled to get the word now on screen.
+            // In boss or lesson the doubled letter belongs to the word.
+            bool cancelled = Escaped(low) && IsAscii(composed);
+            if (cancelled && (low.Length <= 3 || Foreign.Contains(composed) || Shared.Contains(composed))) return null;
+            string fix = Repaired(raw, low, composed);
+            if (fix != null) return fix;
+            if (cancelled && new[] { "xx", "jj", "ww", "ddd" }.Any(low.Contains)) return null;
+            return Intended(low, composed) ? null : raw;
+        }
+
+        // Vietnamese spellings that are not single syllables: loanwords written as one
+        // word, and names of places and peoples.
+        static readonly HashSet<string> Loans = Telex.Words(@"
+            balô ôtô ôtômat môtô kilô kilôgam kilômét kilômet kilôoát lôgic lôgô lôcôt môtip môbilet
+            micrô viđêô catalô garô carô cafê càfê lavabô gôrila rônêô đôla sôcôla sơmi bêtông prôtêin
+            côngtenơ pêđan ghiđông vắcxin vácxin ôxy ôxi hiđrô hyđrô nitơ xôviết xôviêt xichlô ximăng
+            xăngđan nôen nêông catôt anôt cactông rôcket rơmooc sôpphơ suplơ tuôcbin tuôcnăng vettông
+            êkip ôplêt layơn mayô glôcôm inôc kiôt lacooc foocmica bichcôt bitcôt biptêt vitcô bazơ
+            batoong boongke bupbê búpbê bupphê têtanôt viôlông vazơlin yôga amiđan guđron cuaroa bôđê
+            blông blốc brôm crôm glucôzơ xenlulôzơ alô balê balông bancông batinê batê blô bombê bulông bêta
+            bôbin băngca calô camnhông canô canông clê comlê commăng culông côngtơ côtang côtông côve căngtin
+            cơlê gatô gilê giămbông kitô khơme lanhtô lintô litô lăclê lơgo lênin macô manơcanh minơ
+            môngtagiơ môtơ măngtô nilông niutơn nivô panô patinê patê phidê phôtô rivê rulô rôti rơle
+            rơnghen sâmbanh sôvanh tigôn tipô tulơkhơ tôtem tăngbo tănggô tăngten vagông vinilông vôlăng
+            xabôchê xalông xenlô xinê xiphông xơcua êcu êga êke êta êtô ôboa ôkê ôliu ôtôca ôvăng ăcquy ăngten
+            krông plông kông hrê xtiêng mơnông xơđăng brâu rơmăm bhnôong gliêng plây plei êđê bahnar
+            đrăng drăng đrê đăkglei cưmgar mđrăk eakar lăk đăk đắk lắk búk pôcô sêsan sêrêpôk");
+
+        static bool IsAscii(string word) => word.All(c => c < 128);
+
+        // Keys no English word has, or chat spelling (zậy, kưng): what is on screen,
+        // even misspelled, is closer to what was meant than the bare keys.
+        bool Intended(string low, string composed)
+        {
+            int dd = low.IndexOf("dd", StringComparison.Ordinal);
+            if (dd >= 0 && !low.Substring(0, dd).Any(c => Telex.IsVowel(c)) && composed.IndexOf('đ') >= 0) return true;
+            if (low.Contains("uow") || low.Contains("uwow")) return true;
+            // Only the tone is missing (biêt, đươc): it can still be added by going back.
+            if ("cpth".IndexOf(composed[composed.Length - 1]) >= 0 && Untone(composed) == composed &&
+                "sj".Any(mark => Rank.ContainsKey(Telex.Accent(composed, mark, false)))) return true;
+            string rest = low.Substring(1);
+            return (low[0] == 'z' && Telex.Valid(Telex.Compose("v" + rest, Modern))) ||
+                (low[0] == 'k' && Telex.Valid(Telex.Compose("c" + rest, Modern)));
+        }
+
+        // Two vowel groups around a plain consonant: one syllable only if a mark was
+        // typed very late. Together with a slip that is no longer credible.
+        static readonly System.Text.RegularExpressions.Regex Apart =
+            new System.Text.RegularExpressions.Regex("[aeiouy][sfrxjw]*[^aeiouysfrxjw]+[sfrxj]*[aeiouy]|([aeo])[sfrxj]\\1");
+
+        // The most likely single slip of the fingers.
+        string Repaired(string raw, string low, string composed)
+        {
+            if (raw.Length < 3) return null;
             // Acronyms and camelCase identifiers are deliberate.
             for (int i = 1; i < raw.Length; i++)
                 if (char.IsUpper(raw[i])) return null;
-            // Typed without marks (duong), to be marked later: leave it alone.
-            if (Unmarked.Contains(raw)) return null;
-            return Repaired(raw) ?? Restored(raw);
-        }
-
-        // Known words with every mark removed.
-        static HashSet<string> unmarked;
-        static HashSet<string> Unmarked => unmarked ??
-            (unmarked = new HashSet<string>(Rank.Keys.Select(Fold), StringComparer.OrdinalIgnoreCase));
-
-        // A tone or a horn on something that is not a syllable means the word
-        // was never meant as Vietnamese: give the keys back.
-        string Restored(string raw)
-        {
-            string low = raw.ToLowerInvariant();
-            string composed = Telex.Compose(low, Modern);
-            if (composed == low || Escaped(low) || Telex.Valid(composed) || Rank.ContainsKey(composed))
-                return null;
-            // Clearly Vietnamese keys with a slip, or chat spelling (zậy, kưng).
-            if (low.StartsWith("dd", StringComparison.Ordinal) || low.Contains("uow")) return null;
-            if ((low[0] == 'z' && Telex.Valid(Telex.Compose("v" + low.Substring(1), Modern))) ||
-                (low[0] == 'k' && Telex.Valid(Telex.Compose("c" + low.Substring(1), Modern)))) return null;
-            bool toned = Telex.Forms.Any(forms => composed.Any(c => forms.IndexOf(c) > 0));
-            bool horned = low.IndexOf('w') >= 0 && composed.IndexOfAny("ăơư".ToCharArray()) >= 0;
-            return toned || horned ? raw : null;
-        }
-
-        // The most likely single slip of the fingers.
-        string Repaired(string raw)
-        {
-            string low = raw.ToLowerInvariant();
-            string composed = Telex.Compose(low, Modern);
-            if (Telex.Valid(composed) || Rank.ContainsKey(composed) || Escaped(low)) return null;
-            // Without a candidate, a word (loanwords such as balô) keeps what was composed.
-            if (low.IndexOfAny("aeiouy".ToCharArray()) < 0) return null;
             // f, j and z never start a Vietnamese word: treat it as a name or foreign.
             if ("fjz".IndexOf(low[0]) >= 0) return null;
+            if (Apart.IsMatch(low)) return null;
+            // tieengss, leeen and hocjj bounced; bass and carr are English doublings.
+            bool escaped = Escaped(low);
+            if (escaped && IsAscii(composed) &&
+                new[] { "ss", "rr", "ddd" }.Any(low.Contains)) return null;
+            // s, r and x end many English syllables; ê, ư, đ or a tone typed with f or j do not.
+            bool marked = Untone(composed).IndexOfAny("ăâêôơưđ".ToCharArray()) >= 0;
+            bool evident = marked || (Untone(composed) != composed && low.IndexOfAny(new[] { 'f', 'j' }, 1) > 0);
             string best = null;
             int bestCost = int.MaxValue, bestRank = int.MaxValue;
             foreach (var slip in Slips(low))
             {
-                if (slip.Item1 > bestCost || (slip.Item1 == 4 && low.Length < 4)) continue;
+                if (slip.Item1 > bestCost || (escaped && slip.Item1 > 1)) continue;
+                // Dropping or changing a letter of a short word finds another too easily.
+                if (slip.Item1 > 2 && (low.Length < 5 || !evident || (slip.Item1 > 3 && !marked))) continue;
+                if (Apart.IsMatch(slip.Item2)) continue;
                 string word = Telex.Compose(slip.Item2, Modern);
                 int rank;
                 if (!Telex.Valid(word) || !Rank.TryGetValue(Classic(word), out rank)) continue;

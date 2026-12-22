@@ -11,7 +11,8 @@ namespace XTyping
             @"(?:\b(?:https?://|www\.)\S+)|(?:[\w.+%-]+@[\w.-]+)|(?:\b[\w-]+(?:\.[\w-]+)+\b)|(?:\b\w*[\d_]\w*\b)|(?:\p{L}[\p{L}\p{M}]*)",
             RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         static readonly Regex Ascii = new Regex("^[a-zA-Z]+$", RegexOptions.Compiled);
-        readonly Dictionary<string, string> custom = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // Replaced as a whole: the keyboard hook reads it from its own thread.
+        volatile Dictionary<string, string> custom = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         // Off means every key passes through untouched.
         public bool Vietnamese { get; set; } = true;
@@ -35,8 +36,7 @@ namespace XTyping
                     throw new FormatException("Kiểm tra dòng “" + line + "”. Nhập một từ hoặc phím=từ.");
                 pending[key] = value;
             }
-            custom.Clear();
-            foreach (var kv in pending) custom[kv.Key] = kv.Value;
+            custom = pending;
         }
         static string MatchCase(string source, string value)
         {
@@ -114,6 +114,7 @@ namespace XTyping
         readonly List<Past> past = new List<Past>();
         string raw = "", shown = "", screen = ""; // screen is shown in Unicode
         bool alternate, passthrough, resumed;
+        bool verbatim = true; // raw is really what the user typed, not keys found by Spell
         // The last automatic correction, so one Backspace can take it back.
         string typed, corrected;
         Alphabet alphabet;
@@ -131,6 +132,7 @@ namespace XTyping
         {
             raw = shown = screen = "";
             alternate = resumed = false;
+            verbatim = true;
             typed = corrected = null;
         }
         // Continue a word that is already on screen, such as one clicked in the editor.
@@ -145,6 +147,7 @@ namespace XTyping
             shown = screen = word;
             alphabet = Alphabet.Unicode;
             resumed = true;
+            verbatim = keys == word;
             return true;
         }
         // The key itself removes a separator; once they are all gone the word
@@ -160,6 +163,7 @@ namespace XTyping
             screen = last.Text;
             alphabet = last.Code;
             resumed = true;
+            verbatim = raw == screen;
         }
         // Backspace in a reopened word removes a character, not a mark key.
         // Null lets the application delete it itself.
@@ -178,6 +182,7 @@ namespace XTyping
                 shown = next;
                 screen = target;
                 alternate = false;
+                verbatim = keys == target;
             }
             return changes.Remove == 1 && changes.Insert.Length == 0 ? null : changes;
         }
@@ -274,6 +279,15 @@ namespace XTyping
         }
         // A separator finished the word. A non-null edit already contains the
         // separator, so the caller must not send the original key as well.
+        // The keys as typed when the word on screen is not Vietnamese. Never a guess:
+        // used where the user cannot see or take back a correction (Enter, Terminal).
+        public Edit Settle()
+        {
+            Edit changes = Active && !alternate && verbatim && engine.Correct(raw) == raw
+                ? Edit.Between(shown, Legacy.Encode(raw, alphabet)) : null;
+            Reset();
+            return changes;
+        }
         public Edit Commit(char separator)
         {
             Edit changes = Finish(separator);
@@ -295,9 +309,10 @@ namespace XTyping
                 }
                 return null;
             }
-            // A full stop may sit inside an address, and a reopened word was edited on purpose.
-            string fix = alternate || resumed || separator == '.' ? null : engine.Correct(raw);
-            if (fix == null)
+            // A full stop may sit inside an address, and a reopened word was edited on
+            // purpose: only the typed keys may come back there, never a guess.
+            string fix = alternate || !verbatim ? null : engine.Correct(raw);
+            if (fix == null || (fix != raw && (resumed || separator == '.')))
             {
                 Remember(raw, shown, screen);
                 Clear();

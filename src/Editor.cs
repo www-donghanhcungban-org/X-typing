@@ -75,7 +75,13 @@ namespace XTyping
             {
                 edit = null;
                 if (" ,.;:!?".IndexOf(key) >= 0) edit = session.Commit(key);
-                else session.End();
+                else
+                {
+                    edit = session.Settle();
+                    // Enter and Tab are left to the control.
+                    if (edit != null && char.IsControl(key)) { Change(edit); Forget(); return false; }
+                    if (edit != null) edit.Insert += key;
+                }
             }
             // The control handles the key itself and the caret moves by one.
             if (edit == null) { expectedCaret = SelectionStart + (key == '\b' ? -1 : 1); return false; }

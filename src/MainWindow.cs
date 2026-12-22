@@ -8,8 +8,8 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("X-Typing")]
-[assembly:System.Reflection.AssemblyVersion("1.4.0.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("1.4.0")]
+[assembly:System.Reflection.AssemblyVersion("1.5.0.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("1.5.0")]
 namespace XTyping
 {
     internal static class Program
@@ -187,7 +187,7 @@ namespace XTyping
             updateButton = ActionAt(side,"Cập nhật",18,513,172,() => { if (checkUpdates != null) checkUpdates(); });
             updateButton.Height = 36;
             TextAt(side,"Ctrl+Alt+F8  Gõ trực tiếp\nCtrl+Alt+F7  Gõ nhanh",21,290,181,65,9.5f,Color.White);
-            TextAt(side,"1.4.0  •  Telex",21,557,169,32,9,Color.FromArgb(180,203,215));
+            TextAt(side,"1.5.0  •  Telex",21,557,169,32,9,Color.FromArgb(180,203,215));
             notice = TextAt(this,"",242,567,660,40,9.5f,Accent,true);
             BuildPad(pages[0]);
             BuildConversion(pages[1]);
@@ -370,63 +370,68 @@ namespace XTyping
         }
         CheckBox vietnamese;
         internal void ToggleVietnamese() => vietnamese.Checked = !vietnamese.Checked;
-        bool ReadVietnamese()
+        bool ReadSetting(string name, bool standard)
         {
-            if (settingsKey == null) return true;
+            if (settingsKey == null) return standard;
             try
             {
                 using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(settingsKey))
-                    return !"0".Equals(key?.GetValue("Vietnamese"));
+                    return key?.GetValue(name) is string saved ? saved != "0" : standard;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
             {
-                return true;
+                return standard;
+            }
+        }
+        void SaveSetting(string name, bool value)
+        {
+            if (settingsKey == null) return;
+            try
+            {
+                using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(settingsKey))
+                    key.SetValue(name,value ? "1" : "0");
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
+            {
+                notice.Text = "Đã đổi nhưng không thể lưu cho lần mở sau.";
+                tray?.ShowBalloonTip(3000,"X-Typing",notice.Text,ToolTipIcon.Warning);
             }
         }
         void VietnameseChanged(object sender, EventArgs args)
         {
             Pad.Forget();
             quickEditor?.Forget();
-            windows.Reset();
             engine.Vietnamese = vietnamese.Checked;
+            windows.Reset();
             UpdateTray();
-            if (settingsKey == null) return;
-            try
-            {
-                using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(settingsKey))
-                    key.SetValue("Vietnamese",engine.Vietnamese ? "1" : "0");
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
-            {
-                notice.Text = "Đã đổi chế độ nhưng không thể lưu cho lần mở sau.";
-                tray?.ShowBalloonTip(3000,"X-Typing",notice.Text,ToolTipIcon.Warning);
-            }
+            SaveSetting("Vietnamese",engine.Vietnamese);
         }
         void BuildPad(Panel p)
         {
-            Heading(p,"Gõ tiếng Việt","Gõ “Tieengs Vieetj” để nhận “Tiếng Việt”. Từ gõ sai được sửa khi bấm dấu cách.");
+            Heading(p,"Gõ tiếng Việt","Gõ “Tieengs Vieetj” để nhận “Tiếng Việt”. Từ sai được sửa, từ tiếng Anh được giữ khi bấm dấu cách.");
             code = Options(p,"Bảng mã gõ",34,116,200,Legacy.Names.Take(4).ToArray());
             face = Options(p,"Font trong ô soạn",250,116,260,fonts,Array.IndexOf(fonts,"Segoe UI"));
             vietnamese = Check(p,"Tiếng Việt  (Ctrl+Space)",528,142,190);
-            vietnamese.Checked = engine.Vietnamese = ReadVietnamese();
+            vietnamese.Checked = engine.Vietnamese = ReadSetting("Vietnamese",true);
             vietnamese.CheckedChanged += VietnameseChanged;
             Pad = Card(p,new Editor(engine),"Vùng soạn thảo",34,196,663,226);
             BindEditor(Pad);
             Pad.Font = Ui(16);
             var modern = Check(p,"Đặt dấu kiểu mới  (hoà, thuý)",34,431,260);
+            modern.Checked = ReadSetting("Modern",false);
             correctBox = Check(p,"Tự sửa từ sai",300,431,160);
-            correctBox.Checked = engine.AutoCorrect;
+            correctBox.Checked = ReadSetting("AutoCorrect",true);
             var info = TextAt(p,"Unicode",466,431,231,30,9.5f,Soft);
             info.TextAlign = ContentAlignment.MiddleRight;
             void Changed(object sender, EventArgs e)
             {
                 Pad.Forget();
                 quickEditor?.Forget();
-                windows.Reset();
                 engine.AutoCorrect = correctBox.Checked;
                 if (correction != null) correction.Checked = engine.AutoCorrect;
                 engine.Modern = modern.Checked;
                 windows.Target = (Alphabet)code.SelectedIndex;
+                windows.Reset();
                 string name = face.Text;
                 Alphabet target = windows.Target == Alphabet.Auto ? Legacy.FontCode(name) : windows.Target;
                 if (Pad.Code != target && Pad.TextLength != 0)
@@ -443,7 +448,9 @@ namespace XTyping
             code.SelectedIndexChanged += Changed;
             face.SelectedIndexChanged += Changed;
             modern.CheckedChanged += Changed;
+            modern.CheckedChanged += (s,e) => SaveSetting("Modern",modern.Checked);
             correctBox.CheckedChanged += Changed;
+            correctBox.CheckedChanged += (s,e) => SaveSetting("AutoCorrect",correctBox.Checked);
             Changed(null,EventArgs.Empty);
             ActionAt(p,"Sao chép",34,481,124,() => Copy(Pad),true);
             ActionAt(p,"Sửa đoạn đã dán",170,481,170,() =>

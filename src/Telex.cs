@@ -16,13 +16,16 @@ namespace XTyping
         };
         const string ToneKeys = "sfrxj";
         static readonly HashSet<string> Heads = Words("b c ch d đ g gh gi h k kh l m n ng ngh nh p ph qu r s t th tr v x");
-        static readonly HashSet<string> Tails = Words("c ch m n ng nh p t");
         static readonly HashSet<string> Open = Words(
             "a ai ao au ay âu ây e eo ê êu i ia iu o oa oai oao oay oe oeo oi ô ôi ơ ơi " +
             "u ua uây uê ui uôi uơ uy uya uyu ư ưa ưi ưu ươi ươu y yêu iêu uêu");
-        static readonly HashSet<string> Closed = Words(
-            "a ă â e ê i iê o oa oă oe oo ô ôô ơ u uă uâ uê uô uy uyê ư ươ yê");
-        static readonly HashSet<string> Palatal = Words("a ê i oa uê uy");
+        // The consonants that can close each rhyme. "ing", "ơng" or "êc" do not exist.
+        static readonly Dictionary<string, HashSet<string>> Closed = (
+            "a:c ch m n ng nh p t|ă:c m n ng p t|â:c m n ng p t|e:c m n ng p t|ê:ch m n nh p t|" +
+            "i:ch m n nh p t|iê:c m n ng p t|o:c m n ng p t|oa:c ch m n ng nh p t|oă:c m n ng p t|" +
+            "oe:m n t|oo:c n ng|ô:c m n ng p t|ôô:c ng|ơ:m n p t|u:c m n ng p t|uă:c m n ng p t|" +
+            "uâ:c n ng t|uê:ch n nh|uô:c m n ng t|uy:ch n nh p t|uyê:n t|ư:c m n ng t|ươ:c m n ng p t|" +
+            "yê:m n ng t").Normalize().Split('|').ToDictionary(r => r.Split(':')[0], r => Words(r.Split(':')[1]));
         static readonly HashSet<string> Modern = Words("oa oe uy");
 
         public static HashSet<string> Words(string words) =>
@@ -30,6 +33,8 @@ namespace XTyping
                                 StringComparer.OrdinalIgnoreCase);
         static char Low(char c) => char.ToLowerInvariant(c);
         static char Like(char c, char pattern) => char.IsUpper(pattern) ? char.ToUpperInvariant(c) : c;
+        // Any vowel, with or without marks.
+        public static bool IsVowel(char c) => Forms.Any(forms => forms.IndexOf(Low(c)) >= 0);
         static bool Vowel(char c) => Bases.IndexOf(Low(c)) >= 0;
         static int LastVowel(StringBuilder b)
         {
@@ -84,8 +89,7 @@ namespace XTyping
             if (tail == "") return Open.Contains(core);
             // After qu the rhyme can be a bare y: quýt, Quỳnh, quỵch.
             bool quy = head == "qu" && core == "y" && (tail == "t" || tail == "nh" || tail == "ch");
-            if (!quy && (!Closed.Contains(core) || !Tails.Contains(tail))) return false;
-            if ((tail == "ch" || tail == "nh") && !quy && !Palatal.Contains(core)) return false;
+            if (!quy && (!Closed.TryGetValue(core, out var tails) || !tails.Contains(tail))) return false;
             if ("cpt".IndexOf(tail[0]) >= 0 && tone != 1 && tone != 5) return false;
             return true;
         }
@@ -179,22 +183,27 @@ namespace XTyping
             var b = new StringBuilder();
             char last = '\0';
             bool lone = false; // the previous w had no vowel and became ư by itself
+            bool literal = false; // a doubled mark key cancelled the mark: the rest is plain text
             foreach (char key in raw)
             {
                 char k = Low(key);
                 bool repeated = k == last;
                 last = k;
+                if (literal) { b.Append(key); continue; }
                 int t = ToneKeys.IndexOf(k) + 1;
                 if (t > 0 && LastVowel(b) >= 0)
                 {
-                    if (tone == t) { tone = 0; b.Append(key); }
+                    if (tone == t) { tone = 0; literal = true; b.Append(key); }
                     else tone = t;
                     continue;
                 }
                 if (k == 'z' && tone != 0) { tone = 0; continue; }
-                if (k == 'd' && repeated && b.Length == 1 && Low(b[0]) == 'đ')
+                // Before any vowel dd may stand anywhere: HĐQT, QĐ. DVD has no doubled d.
+                if (k == 'd' && LastVowel(b) < 0)
                 {
-                    b[0] = Like('d', b[0]);
+                    int at = b.Length - 1;
+                    if (repeated && Low(b[at]) == 'd') { b[at] = Like('đ', b[at]); continue; }
+                    if (repeated && Low(b[at]) == 'đ') { b[at] = Like('d', b[at]); literal = true; }
                     b.Append(key);
                     continue;
                 }
@@ -204,6 +213,7 @@ namespace XTyping
                 {
                     if (lone) b.Length--;
                     else Unhorn(b);
+                    literal = true;
                     b.Append(key);
                     continue;
                 }
@@ -211,6 +221,7 @@ namespace XTyping
                 if (circumflex >= 0 && repeated && b.Length > 0 && Low(b[b.Length - 1]) == "âê"[circumflex])
                 {
                     b[b.Length - 1] = Like(k, b[b.Length - 1]);
+                    literal = true;
                     b.Append(key);
                     continue;
                 }

@@ -29,7 +29,55 @@ namespace XTyping
                 ExcelEditor = editor, Direct = direct };
             return EntersExcelEditor(a,b);
         }
+        // One key press as another program would send it. False when the window lost focus.
+        internal static bool Tap(IntPtr form,int vk,bool shift)
+        {
+            if (GetForegroundWindow() != form) return false;
+            var keys = new System.Collections.Generic.List<Input>();
+            Input Plain(int key,uint flags) => new Input { Type = 1, Data = new Body { Key = new KeyInput { Key = (ushort)key, Flags = flags } } };
+            if (shift) keys.Add(Plain(16,0));
+            keys.Add(Plain(vk,0));
+            keys.Add(Plain(vk,2));
+            if (shift) keys.Add(Plain(16,2));
+            return SendInput((uint)keys.Count,keys.ToArray(),StructureSize) == keys.Count;
+        }
+        internal IntPtr Foreground(int process)
+        {
+            IntPtr window = GetForegroundWindow();
+            GetWindowThreadProcessId(window,out int pid);
+            return pid == process ? window : IntPtr.Zero;
+        }
+        internal static bool CapsLock() => (GetKeyState(20) & 1) != 0;
+        internal bool Ready => current != null;
         internal bool ProbeBrowser() => Inspect(true) != null;
+        // Repeats the focus inspection on whatever has the focus. Reads only, sends nothing.
+        internal static void Soak(int rounds,int part)
+        {
+            var thread = new System.Threading.Thread(() =>
+            {
+                var adapter = new WindowsInput();
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                int found = 0;
+                for (int i = 0; i <= rounds; i++)
+                {
+                    try
+                    {
+                        if (part == 0) { if (adapter.Inspect(true) != null) found++; }
+                        else if (part == 1) { if (AutomationElement.FocusedElement != null) found++; }
+                        else if (part == 2) { Focus(GetWindowThreadProcessId(GetForegroundWindow(),out _)); found++; }
+                        else { var e = AutomationElement.FocusedElement; e.GetRuntimeId(); if (e.Current.IsEnabled && e.Current.HasKeyboardFocus) found++; }
+                    }
+                    catch (Exception) { /* As in Watch. */ }
+                    if (i % (rounds / 6) != 0) continue;
+                    using (var self = System.Diagnostics.Process.GetCurrentProcess())
+                        Console.WriteLine("{0,6} rounds {1,5} ms  private {2} MB  managed {3} KB  handles {4}  fields {5}",i,
+                            timer.ElapsedMilliseconds,self.PrivateMemorySize64 >> 20,GC.GetTotalMemory(false) >> 10,self.HandleCount,found);
+                }
+            });
+            thread.SetApartmentState(System.Threading.ApartmentState.MTA);
+            thread.Start();
+            thread.Join();
+        }
         internal bool Probe(IntPtr form)
         {
             if (GetForegroundWindow() != form) throw new InvalidOperationException("Test form lost focus");
@@ -176,6 +224,138 @@ namespace XTyping
             }
             Eq(seen.Count,9,"browser fixture coverage");
             Eq(confirmed.Count,5,"five confirmed text outputs");
+            return failures == 0 ? 0 : 1;
+        }
+
+        // The whole path: key press, hook thread, composition, SendInput, text box. Types
+        // only into its own window and stops as soon as that window loses the focus.
+        static int LiveHook()
+        {
+            Application.EnableVisualStyles();
+            using (var form = new Form { Text = "X-Typing • Kiểm tra móc bàn phím", Width = 460, Height = 200, TopMost = true })
+            using (var adapter = new WindowsInput { AcceptSimulated = true })
+            {
+                async Task<bool> Keys(string text)
+                {
+                    foreach (char c in text)
+                    {
+                        bool upper = char.IsUpper(c), shift = upper || "()!?:@".IndexOf(c) >= 0;
+                        int vk = c == '\n' ? 13 : c == '\b' ? 8 : c == '\f' ? 20 : c == '(' ? 57 : c == ')' ? 48 : c == '!' ? 49 : c == '?' ? 191 :
+                            c == '@' ? 50 : c == '.' ? 190 : c == ',' ? 188 : c == ':' ? 186 : c == '/' ? 191 : c == '-' ? 189 : char.ToUpperInvariant(c);
+                        if (!WindowsInput.Tap(form.Handle,vk,shift)) return false;
+                        await Task.Delay(15);
+                    }
+                    await Task.Delay(60);
+                    return true;
+                }
+                form.Shown += async (s,e) =>
+                {
+                    try
+                    {
+                        form.Activate();
+                        for (int i = 0; i < 50 && !adapter.IsForeground(form.Handle); i++) await Task.Delay(100);
+                        adapter.Start();
+                        adapter.Dispose();
+                        Eq(adapter.Enabled,false,"hooks off");
+                        adapter.Start();
+                        Eq(adapter.Enabled,true,"hooks on again");
+                        async Task Check(TextBoxBase box,string keys,string expected)
+                        {
+                            using (box)
+                            {
+                                box.Dock = DockStyle.Fill;
+                                form.Controls.Add(box);
+                                box.Focus();
+                                adapter.Reset();
+                                await Task.Delay(150);
+                                for (int i = 0; i < 20 && !adapter.Ready; i++) await Task.Delay(50);
+                                string label = box.GetType().Name + " " + keys.Replace("\n","⏎").Replace("\b","<").Replace("\f","^");
+                                bool sent = await Keys(keys);
+                                Eq(sent,true,label + " kept the focus");
+                                if (sent) Eq(box.Text.Replace("\r",""),expected,label);
+                            }
+                        }
+                        TextBoxBase Lines() => new TextBox { Multiline = true, AcceptsReturn = true };
+                        string caps = WindowsInput.CapsLock() ? "\f" : "";
+                        foreach (string[] c in new[] {
+                            new[] { "Tieengs Vieetj tooii ","Tiếng Việt tôi " }, new[] { "kool\n","kool\n" },
+                            new[] { "tieengs\n","tiếng\n" }, new[] { "(kool)","(kool)" }, new[] { "kool/worldwide-","kool/worldwide-" },
+                            new[] { "good music, school!","good music, school!" }, new[] { "tooi2","tooi2" }, new[] { "an@gas.vn","an@gas.vn" },
+                            new[] { "chao \bf ","chào " }, new[] { "\ftieengs\f vieetj ","TIẾNG việt " } })
+                        {
+                            await Check(Lines(),caps + c[0],c[1]);
+                            if (c[0].IndexOf('@') < 0) await Check(new RichTextBox(),caps + c[0],c[1]);
+                        }
+                        // A box that completes what is typed: "tie" shows "tie dài" with " dài" selected.
+                        var source = new AutoCompleteStringCollection();
+                        source.AddRange(new[] { "tie dài","vie xa" });
+                        await Check(new TextBox { AutoCompleteMode = AutoCompleteMode.Append, AutoCompleteSource = AutoCompleteSource.CustomSource,
+                            AutoCompleteCustomSource = source },caps + "tieengs vieetj ","tiếng việt ");
+                        if (caps != "") await Keys("\f");
+                    }
+                    catch (Exception ex) { Console.WriteLine(ex); failures++; }
+                    finally { form.Close(); }
+                };
+                Application.Run(form);
+            }
+            Console.WriteLine($"{count} checks, {failures} failures");
+            return failures == 0 ? 0 : 1;
+        }
+
+        // Starts its own browser with an empty profile and types into that address bar only.
+        // "fa" completes to facebook.com, which used to swallow the Backspace of "fá".
+        static int LiveOmnibox(string browser)
+        {
+            string profile = System.IO.Path.GetFullPath("dist/browser-" + Guid.NewGuid().ToString("N"));
+            var app = System.Diagnostics.Process.Start(browser,"--user-data-dir=\"" + profile +
+                "\" --no-first-run --no-default-browser-check --disable-sync --new-window about:blank");
+            try
+            {
+                using (var adapter = new WindowsInput { AcceptSimulated = true })
+                {
+                    IntPtr window = IntPtr.Zero;
+                    for (int i = 0; i < 100 && window == IntPtr.Zero; i++)
+                    {
+                        System.Threading.Thread.Sleep(100);
+                        window = adapter.Foreground(app.Id);
+                    }
+                    Eq(window != IntPtr.Zero,true,"browser window in front");
+                    if (window == IntPtr.Zero) return 1;
+                    System.Threading.Thread.Sleep(1500);
+                    string Bar()
+                    {
+                        var bar = AutomationElement.FocusedElement;
+                        return bar.Current.ClassName != "OmniboxViewViews" ? "(" + bar.Current.ClassName + ")" :
+                            ((ValuePattern)bar.GetCurrentPattern(ValuePattern.Pattern)).Current.Value;
+                    }
+                    Eq(Bar().StartsWith("("),false,"address bar has the focus");
+                    adapter.Start();
+                    foreach (string[] c in new[] { new[] { "fas","fá" }, new[] { "youf","yòu" }, new[] { "tieengs vieetj","tiếng việt" } })
+                    {
+                        System.Threading.Thread.Sleep(400);
+                        bool sent = true;
+                        foreach (char key in c[0])
+                        {
+                            sent &= WindowsInput.Tap(window,char.ToUpperInvariant(key),false);
+                            System.Threading.Thread.Sleep(120);
+                        }
+                        Eq(sent,true,"browser kept the focus");
+                        if (!sent) return 1;
+                        System.Threading.Thread.Sleep(250);
+                        string value = Bar();
+                        Console.WriteLine("{0} -> {1}",c[0],value);
+                        Eq(value.StartsWith(c[1],StringComparison.Ordinal),true,"address bar " + c[1]);
+                        for (int i = 0; i < 24; i++) WindowsInput.Tap(window,8,false);
+                    }
+                }
+            }
+            finally
+            {
+                if (!app.HasExited) { app.CloseMainWindow(); if (!app.WaitForExit(4000)) app.Kill(); }
+                System.Threading.Thread.Sleep(800);
+                try { System.IO.Directory.Delete(profile,true); } catch (Exception) { Console.WriteLine("Left " + profile); }
+            }
+            Console.WriteLine($"{count} checks, {failures} failures");
             return failures == 0 ? 0 : 1;
         }
 
