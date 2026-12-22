@@ -92,3 +92,10 @@
 - Chọn: Lọc nghi ngờ trong máy, thống kê tự sửa khi rất chắc, AI chỉ chọn trong danh sách khi lưỡng lự; người dùng chọn Groq miễn phí, mô hình trong máy, CLI đã đăng nhập hoặc API; tắt sẵn
 - Lý do (tiêu chí chất lượng cuối): Không gửi gì khi không nghi sai, AI không thể chèn chữ lạ, mất mạng vẫn chạy; đo được 98,8% đúng ở phần tự sửa. Khóa API mã hóa DPAPI gắn với một máy chủ. CLI gọi mô hình thấp nhất mức medium theo yêu cầu chủ dự án, không tắt hook
 - Đường lùi: Đặt Cách soát về Tắt; hoặc xóa Agent, Assistant, Cli, Doubt, Errands, Journal, Proofreader, Secret trong src và thư mục server
+
+### D-016 · 2026-12-22T21:27:02+00:00 · Từ mức chênh nào thống kê được tự sửa mà không hỏi ai
+
+- Phương án: (1) 28: sửa 1.051 lỗi, hỏng 9 từ đúng · (2) 32: sửa 698 lỗi, hỏng 4 từ đúng, văn bản thật không hỏng từ nào · (3) 36: sửa 468 lỗi, hỏng 1 từ đúng
+- Chọn: 32: sửa 698 lỗi, hỏng 4 từ đúng, văn bản thật không hỏng từ nào
+- Lý do (tiêu chí chất lượng cuối): Đổi một từ đúng tệ hơn để sót một từ sai; lỗi dưới mức này vẫn được hỏi AI nếu bật. Đo bằng Tests.exe Mend trên 236.220 từ có lỗi và 47.604 từ đúng
+- Đường lùi: Đổi Proofreader.Certain trong src/Proofreader.cs

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace XTyping
@@ -139,5 +140,133 @@ namespace XTyping
             Console.WriteLine($"{wrong} mistakes: {mended} corrected ({100.0 * mended / Math.Max(1, wrong):0}%), {kept} left, {spoiled} made another word; the first option alone would correct {first}");
             Console.WriteLine($"{fine + broken} words that were right: {fine} kept, {broken} spoiled");
         }
+        static Edit PressOn(Session s, char c, Alphabet code)
+        {
+            if (c == '\b') return s.Backspace() ?? new Edit { Remove = 1, Insert = "" };
+            if (Bilingual.IsLatin(c)) return s.Letter(c, code) ?? new Edit { Insert = c.ToString() };
+            if (" ,.;:!?".IndexOf(c) >= 0) return s.Commit(c) ?? new Edit { Insert = c.ToString() };
+            Edit e = char.IsDigit(c) || c == '@' || c == '_' ? s.Literal() : s.Settle(c, true) ?? new Edit { Insert = "" };
+            e.Insert += c;
+            return e;
+        }
+        // Random typing with random corrections of earlier words, in every alphabet. A second session
+        // that never sees a correction which was taken back must stay the same.
+        static int AmendFuzz(int rounds, int seed)
+        {
+            var random = new Random(seed);
+            string[] pool = Bilingual.Known.ToArray(), foreign = Bilingual.Foreign.Concat(Bilingual.Shared).ToArray();
+            var codes = new[] { Alphabet.Unicode, Alphabet.Vni, Alphabet.Tcvn, Alphabet.Decomposed };
+            const string stops = " ,.;:!?";
+            int broken = 0, amends = 0, undos = 0;
+            for (int round = 0; round < rounds; round++)
+            {
+                Alphabet code = codes[round % 4];
+                var engine = new Bilingual { Modern = random.Next(2) == 0, AutoCorrect = random.Next(4) > 0 };
+                Session a = new Session(engine), b = new Session(engine);
+                string A = "", B = "";
+                bool twin = true;
+                var log = new StringBuilder();
+                void Must(bool fine, string what) { if (!fine) throw new InvalidOperationException(what); }
+                string Put(string text, Edit e)
+                {
+                    Must(e.Remove <= text.Length || text.Length == 0, "removes more than there is");
+                    return text.Length == 0 ? e.Insert : Apply(text, e);
+                }
+                try
+                {
+                    for (int step = 0; step < 30; step++)
+                    {
+                        int kind = random.Next(12), up = random.Next(8);
+                        string keys = kind < 2 ? new string('\b', random.Next(1, 6)) : kind == 2 ? foreign[random.Next(foreign.Length)] : KeysFor(pool[random.Next(pool.Length)]);
+                        if (kind >= 2)
+                        {
+                            keys = up == 0 ? keys.ToUpperInvariant() : up == 1 ? char.ToUpperInvariant(keys[0]) + keys.Substring(1) : keys;
+                            if (random.Next(6) > 0) keys += " ,.!? :1("[random.Next(12) < 8 ? 0 : random.Next(9)];
+                        }
+                        foreach (char c in keys)
+                        {
+                            log.Append(c == '\b' ? '<' : c);
+                            A = Put(A, PressOn(a, c, code));
+                            if (twin) B = Put(B, PressOn(b, c, code));
+                            Must(!twin || A == B, "differs after taking back: " + A + " / " + B);
+                            Must(A.EndsWith(a.Trail, StringComparison.Ordinal), "not on screen: " + a.Trail);
+                        }
+                        if (random.Next(3) > 0) continue;
+                        Passage p = a.Review();
+                        if (p.Ids.Length == 0 || p.Text.Contains("#")) continue;
+                        string Piece(int i) => p.Text.Substring(p.Starts[i], (i + 1 < p.Starts.Length ? p.Starts[i + 1] : p.Text.Length) - p.Starts[i]);
+                        var fix = new Dictionary<long, string>();
+                        for (int n = random.Next(1, 4); n > 0; n--)
+                        {
+                            int i = random.Next(p.Ids.Length);
+                            string was = Piece(i).TrimEnd(stops.ToCharArray()), to = pool[random.Next(pool.Length)];
+                            fix[p.Ids[i]] = was.Length > 1 && was == was.ToUpperInvariant() ? to.ToUpperInvariant() : char.IsUpper(was[0]) ? char.ToUpperInvariant(to[0]) + to.Substring(1) : to;
+                        }
+                        string before = A, trail = a.Trail;
+                        int reach = a.Reach(fix);
+                        Edit e = a.Amend(fix);
+                        if (e == null) continue;
+                        amends++;
+                        Must(e.Remove <= reach, "reaches too far");
+                        A = Put(A, e);
+                        Must(A.EndsWith(a.Trail, StringComparison.Ordinal), "after a correction: " + a.Trail);
+                        Must(A.Substring(0, A.Length - a.Trail.Length) == before.Substring(0, before.Length - trail.Length), "the text before changed");
+                        Passage q = a.Review();
+                        string want = string.Concat(p.Ids.Select((id, i) => (fix.TryGetValue(id, out string t) && engine.Spell(t) != null ? t : Piece(i).TrimEnd(stops.ToCharArray())) + Piece(i).Substring(Piece(i).TrimEnd(stops.ToCharArray()).Length)));
+                        Must(q.Text == want && q.Ids.SequenceEqual(p.Ids), "other words changed: " + q.Text + " / " + want);
+                        Must(a.Trail.StartsWith(Legacy.Encode(q.Text, code), StringComparison.Ordinal), "in another alphabet: " + a.Trail);
+                        if (random.Next(4) == 0) { twin = false; continue; }
+                        undos++;
+                        A = Put(A, a.Backspace() ?? new Edit { Remove = 1, Insert = "" });
+                        Must(A == before && a.Trail == trail && a.Restored, "taken back: " + A + " / " + before);
+                    }
+                }
+                catch (InvalidOperationException e) { if (++broken <= 10) Console.WriteLine($"  {code} {e.Message}: {log}"); }
+            }
+            Console.WriteLine($"{amends} corrections and {undos} taken back in {rounds} random sessions with seed {seed}, {broken} broken");
+            return broken;
+        }
+        // Mend <sentences> [patient]: types every sentence with only the statistics behind it, the way a
+        // user does, and compares every word. A line is a sentence that is right, or: wrong, tab, right.
+        // patient: with a pause after every word.
+        static void Mend(string[] args)
+        {
+            bool patient = args.Length > 2 && args[2] == "patient";
+            if (args.Length > 3) Proofreader.Certain = double.Parse(args[3]);
+            var results = File.ReadLines(args[1]).Where(l => l.Trim().Length > 0).SelectMany(l => l.Contains("\t") ? new[] { l } : Regex.Split(l, @"(?<=[.!?])\s")).AsParallel().AsOrdered().WithDegreeOfParallelism(4).Select(line =>
+            {
+                string[] pair = line.Normalize().Split('\t');
+                string Typed(Proofing mode)
+                {
+                    var engine = Shared.Value;
+                    var paper = new Paper(engine);
+                    var reader = Readers.Value;
+                    reader.Use(mode, null, false, "");
+                    foreach (Match m in Regex.Matches(pair[0].Trim() + " ", @"\p{L}+|[^\p{L}]"))
+                    {
+                        foreach (char k in char.IsLetter(m.Value[0]) ? KeysFor(m.Value) : m.Value) paper.Text = Apply(paper.Text, PressOn(paper.Session, k, Alphabet.Unicode));
+                        if (mode != Proofing.Off && " ,.;:!?".IndexOf(m.Value[0]) >= 0) reader.Consider(paper.Session.Review(), paper, 0, patient);
+                    }
+                    return paper.Text;
+                }
+                List<string> plain = InWords(Typed(Proofing.Off)), mended = InWords(Typed(Proofing.Statistics)), meant = InWords(pair[pair.Length - 1]);
+                int good = 0, bad = 0, other = 0;
+                var said = new List<string>();
+                if (plain.Count == mended.Count && plain.Count == meant.Count)
+                    for (int i = 0; i < plain.Count; i++)
+                    {
+                        if (plain[i] == mended[i]) continue;
+                        string Low(string w) => Bilingual.Older((w ?? "").ToLowerInvariant());
+                        if (Low(mended[i]) == Low(meant[i])) good++; else if (Low(plain[i]) == Low(meant[i])) bad++; else other++;
+                        if (Low(mended[i]) != Low(meant[i])) said.Add($"{plain[i]} → {mended[i]} ({meant[i]}): {pair[0]}");
+                    }
+                return Tuple.Create(plain.Count(w => w != null), good, bad, other, said, bad > 0);
+            }).ToList();
+            File.WriteAllLines("dist/mend.txt", results.SelectMany(r => r.Item5), Encoding.UTF8);
+            Console.WriteLine($"{Path.GetFileName(args[1])}{(patient ? ", pauses" : "")}, limit {Proofreader.Certain}: {results.Count} sentences, {results.Sum(r => r.Item1)} words; {results.Sum(r => r.Item2)} mistakes corrected, " +
+                $"{results.Sum(r => r.Item4)} made another wrong word, {results.Sum(r => r.Item3)} right words spoiled in {results.Count(r => r.Item6)} sentences");
+        }
+        static readonly System.Threading.ThreadLocal<Bilingual> Shared = new System.Threading.ThreadLocal<Bilingual>(() => new Bilingual());
+        static readonly System.Threading.ThreadLocal<Proofreader> Readers = new System.Threading.ThreadLocal<Proofreader>(() => new Proofreader(Shared.Value));
     }
 }

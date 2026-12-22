@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace XTyping
@@ -30,11 +31,13 @@ namespace XTyping
         {
             if (!IsHandleCreated || IsDisposed) return false;
             bool changed = false;
+            int taken = 0; // 1: by this control, 2: given up
             IAsyncResult call;
             try
             {
                 call = BeginInvoke(new Action(() =>
                 {
+                    if (Interlocked.CompareExchange(ref taken, 1, 0) != 0) return;
                     if (when != stamp || ReadOnly || SelectionLength > 0 || SelectionStart != expectedCaret) return;
                     Edit edit = session.Amend(words);
                     if (edit == null) return;
@@ -43,6 +46,9 @@ namespace XTyping
                 }));
             }
             catch (InvalidOperationException) { return false; /* The window was closed meanwhile. */ }
+            if (call.AsyncWaitHandle.WaitOne(3000)) return changed;
+            // A window that is busy for so long is asked again; the change must not come after that.
+            if (Interlocked.CompareExchange(ref taken, 2, 0) == 0) return null;
             return call.AsyncWaitHandle.WaitOne(3000) && changed;
         }
         public Func<bool> LocalToggle;

@@ -26,7 +26,8 @@ namespace XTyping
     // is easily confused with it fits its neighbours far better: "sử dung" for "sử dụng".
     internal sealed partial class Bilingual
     {
-        internal static double Doubtful = 10;
+        const double Clear = 10;
+        internal static double Doubtful = Clear;
         // Hỏi and ngã sound alike to many, and rare pairs of words are in no list: "đang sữa nhà". Such a
         // word is asked about from here on, although the numbers alone would keep it.
         const double Uneasy = -10;
@@ -146,7 +147,7 @@ namespace XTyping
             for (int i = 0; i < words.Length; i++)
             {
                 string word = words[i];
-                if (word == null || word.Length < 2 || word.Length > 7 || custom.ContainsKey(word) || IsForeign(word) ||
+                if (word == null || word.Length < 2 || word.Length > 7 || custom.ContainsKey(word) || chosen.Contains(word) || IsForeign(word) ||
                     Shared.Contains(word) || Loans.Contains(word) || !word.Any(Telex.IsVowel)) continue;
                 // A capital inside a sentence belongs to a name: anh Dung, sông Đuống.
                 if (char.IsUpper(written[i][0]) && i > 0 && words[i - 1] != null) continue;
@@ -160,7 +161,8 @@ namespace XTyping
                 if (ranked.Length == 0) continue;
                 double margin = own - ranked[0].Value;
                 string twin = known && !Lexicon.Follows(before, word) && !Lexicon.Follows(word, after) ? Turned(word) : null;
-                bool lonely = twin != null && Lexicon.Means(twin);
+                // Where the numbers are clear, the best word comes first and not the twin.
+                bool lonely = twin != null && margin < Clear && Lexicon.Means(twin);
                 if (lonely) ranked = new[] { new KeyValuePair<string, double>(twin, 0) }.Concat(ranked.Where(o => o.Key != twin)).Take(Offered).ToArray();
                 if (margin >= Doubtful || lonely && margin >= Uneasy) found.Add(new Suspect { Index = i, Word = word, Margin = margin, Lonely = lonely, Options = ranked.Select(o => o.Key).ToArray() });
             }

@@ -698,8 +698,9 @@ namespace XTyping
                     SameIdentity(line.Identity,c.Identity);
                 // Enter may also have picked a suggestion or started a search. Then the text
                 // goes on, usually with a space.
-                sentence.Seed(c.Before ?? (newLine && vk >= 65 && vk <= 90 ? "" : null));
-                session.Join(c.Before);
+                string before = c.Before ?? (newLine && vk >= 65 && vk <= 90 ? "" : null);
+                sentence.Seed(before);
+                session.Join(before);
                 line = null;
             }
             bool shift = Down(16), active = session.Active;

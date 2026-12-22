@@ -362,6 +362,20 @@ namespace XTyping
             clicked.Join("xem https://congty.vn/");
             TypeAll(clicked, "nguyenhung nhaf ");
             Eq(clicked.Review().Text, "########## nhà ", "typed on after an address");
+            // After a click where the text cannot be read: maybe in the middle of an address.
+            clicked.Reset();
+            clicked.Join(null);
+            TypeAll(clicked, "nguyenhung nhaf ");
+            passage = clicked.Review();
+            Eq(passage.Veil(Bilingual.Mask(passage.Text)) + passage.Cut, "########## nhà True", "typed on after something unknown");
+            foreach (string pair in "|False;xem |True;xem. |False;x\n|False;(|False;5 |False;ng|True".Split(';'))
+            {
+                clicked.Reset();
+                clicked.Join(pair.Split('|')[0]);
+                Eq(clicked.Review().Cut.ToString(), pair.Split('|')[1], "whether the word before is unknown: " + pair);
+            }
+            Eq(AmendFuzz(800, 1), 0, "random corrections");
+
             foreach (string clean in new[] { "Hôm nay trời đẹp, chúng tôi đi học về.", "anh Dung ở sông Đuống", "khong co dau gi ca", "zậy hả, gòi nha", "Tôi dùng Excel và AutoCAD mỗi ngày." })
                 Eq(b.Suspects(clean, out _).Count, 0, "not suspect: " + clean);
 
@@ -370,6 +384,39 @@ namespace XTyping
                 string[] w = wrong.Split('|');
                 Suspect s = b.Suspects(w[0], out _).Single();
                 Eq(s.Word + " " + s.Options.Take(2).Contains(w[2]) + " " + w[0].Substring(s.Start, s.Length), w[1] + " True " + w[1], "suspect: " + w[0]);
+            }
+
+            // The best word comes before the twin with the other tone.
+            foreach (string wrong in "Vấn đẽ này khó lắm|đề;Tôi xem hoạt đổng của lớp|động;Tôi yêu cẩu anh|cầu".Split(';'))
+                Eq(b.Suspects(wrong.Split('|')[0], out _).Any(s => s.Options[0] == wrong.Split('|')[1]), true, "best first: " + wrong);
+            var ruled = new Bilingual();
+            ruled.SetRules("ray=đay");
+            Eq(b.Suspects("canh rau đay là", out _).Any(s => s.Word == "đay") + "|" + ruled.Suspects("canh rau đay là", out _).Any(s => s.Word == "đay"), "True|False", "a word of the user's own");
+            // A right word whose neighbour is no longer remembered.
+            using (var reader = new Proofreader(b))
+            {
+                reader.Use(Proofing.Statistics, null, false, "");
+                foreach (string line in new[] {
+                    "Dịp lễ xe cộ nhiều quá nên mọi người phải đi thật chậm để tránh va chạm không đáng có trên đường về quê.",
+                    "Nhà khoa học trẻ tìm tòi không ngừng suốt nhiều năm để tạo ra giống lúa mới chịu được hạn và mặn rất tốt.",
+                    "Đôi mắt em sáng ngời khác hẳn vẻ mệt mỏi thường ngày khi nghe tin mình đã đỗ vào trường đại học mơ ước.",
+                    "Vườn quốc gia này có vô vàn hóa thạch quý mà các nhà khoa học đã tìm thấy trong nhiều năm qua ở vùng núi.",
+                    "Vũ hội tối nay rất đỗi tên tuổi vì có nhiều nghệ sĩ lớn cùng về dự với đông đảo khán giả ở khắp nơi." })
+                {
+                    paper = new Paper(b);
+                    foreach (string word in line.Split(' '))
+                    {
+                        paper.Type(KeysFor(word.TrimEnd('.')) + (word.EndsWith(".") ? ". " : " "));
+                        reader.Consider(paper.Session.Review(), paper, 0, true);
+                    }
+                    Eq(paper.Text, line + " ", "a right sentence stays");
+                }
+                paper = new Paper(b);
+                paper.Type("timf ");
+                paper.Session.Reset();
+                paper.Type("tofi raats say mee ");
+                reader.Consider(paper.Session.Review(), paper, 0, true);
+                Eq(paper.Text, "tìm tòi rất say mê ", "after a click between the two");
             }
 
             // The proofreader itself, one step at a time.
@@ -399,6 +446,29 @@ namespace XTyping
                 Eq(paper.Text, "tôi đang sữa nhà ", "taken back");
                 Eq(Step("tooi ddang suwax nhaf "), true, "the same words later");
                 Eq(paper.Text, "tôi đang sữa nhà ", "are not changed against the user's will");
+                // Typed again the way it was, letter by letter: that is a refusal too.
+                var stubborn = new Bilingual();
+                string refused = "";
+                stubborn.Declined = (from, to) => refused += from + ">" + to;
+                paper = new Paper(stubborn);
+                paper.Type("tooi ddang suwax ");
+                paper.Amend(new Dictionary<long, string> { [paper.Session.Review().Ids[2]] = "sửa" }, 0);
+                paper.Type("n\b\b\b\b\bsuwax ");
+                Eq(paper.Text + refused, "tôi đang sữa sữa>sửa", "typed again");
+                // No quiet moment: the answer is kept for the next word, and nobody is asked twice.
+                Proofreader.Tries = 1;
+                asked.Texts.Clear();
+                paper = new Paper(b) { Busy = 1 };
+                paper.Type("chuws ddang suwar nhaf suwax xe ");
+                paper.Type("cux ");
+                asked.Answer = (text, questions) => questions.Select((q, i) => i).ToDictionary(i => i, i => questions[i].Options[0] == "sữa" ? "sửa" : questions[i].Options[0]);
+                string stood = paper.Text;
+                reader.Consider(paper.Session.Review(), paper, 0, true);
+                Eq(paper.Text, stood, "no quiet moment");
+                Proofreader.Tries = 60;
+                int put = asked.Texts.Count;
+                reader.Consider(paper.Session.Review(), paper, 0, true);
+                Eq(asked.Texts.Count, put, "not asked again");
                 asked.Slow = true;
                 int before = asked.Texts.Count;
                 Eq(Step("hoj ddang suwax cuwar "), false, "a slow judge waits");
@@ -421,6 +491,18 @@ namespace XTyping
                 reader.Use(Proofing.Model, asked, true, "test");
                 Step("chij ddang suwax xe ");
                 Eq(asked.Texts.Count, before, "no more than allowed in a day");
+                asked.Daily = 1;
+                reader.Use(Proofing.Model, asked, true, "another");
+                Step("chij ddang suwax xe ");
+                Eq(asked.Texts.Count, before + 1, "another service has its own count");
+                asked.Daily = 1000;
+                // Anything thrown is a failure, and is followed by a rest.
+                asked.Answer = (text, questions) => throw new IOException();
+                Step("coo ddang suwax nhaf ");
+                Step("chus ddang suwax cuwar ");
+                Eq(asked.Texts.Count, before + 2, "a rest after any failure");
+                asked.Answer = (text, questions) => new Dictionary<int, string>();
+                reader.Use(Proofing.Model, asked, true, "test");
                 reader.Use(Proofing.Off, asked, true, "test");
                 reader.Note(paper, paper.Session.Review(), 0);
                 Eq(reader.On, false, "off");
@@ -502,7 +584,7 @@ namespace XTyping
             Eq(Secret.Open("rác", "https://a.vn") + Secret.Open("AAAA", "https://a.vn") + Secret.Open("", "https://a.vn") + Secret.Lock("  ", "https://a.vn"), "", "nothing from nothing");
             foreach (string pair in "abc sữa nhà |sữa nhà |True;abc sữa nhà\u00A0|sữa nhà |True;abc sửa nhà |sữa nhà |False;nhà |sữa nhà |False".Split(';'))
                 Eq(WindowsInput.Ends(pair.Split('|')[0], pair.Split('|')[1]).ToString(), pair.Split('|')[2], "text on screen " + pair);
-            Eq(WindowsInput.Ends("", "x"), null, "an application that does not tell");
+            Eq(WindowsInput.Ends(null, "x") + "|" + WindowsInput.Ends("", "x"), "|False", "an application that does not tell, and one that emptied the field");
 
             using (var reader = new Proofreader(b))
             {

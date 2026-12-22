@@ -44,15 +44,25 @@ namespace XTyping
         // The session belongs to the thread of the hooks, so this is run there, between two keys.
         bool OnHooks(Func<bool> work)
         {
+            if (hooks == null) return false;
             var errand = new Errand { Work = work };
-            lock (errands) errands.Enqueue(errand);
-            if (hooks != null && PostThreadMessage(hooksId, Job, IntPtr.Zero, IntPtr.Zero) && errand.Ready.WaitOne(1000)) return errand.Done;
+            lock (errands)
+            {
+                while (errands.Count > 0 && Volatile.Read(ref errands.Peek().Taken) == 2) errands.Dequeue();
+                errands.Enqueue(errand);
+            }
+            if (PostThreadMessage(hooksId, Job, IntPtr.Zero, IntPtr.Zero) && errand.Ready.WaitOne(1000)) return errand.Done;
             return Interlocked.CompareExchange(ref errand.Taken, 2, 0) != 0 && errand.Ready.WaitOne(1000) && errand.Done;
         }
         bool Stale(int stamp) => stamp != Volatile.Read(ref epoch) || composingEpoch != stamp || !engine.Vietnamese;
         // Nobody is pressing anything right now.
-        bool Calm() => !Down(16) && !Down(17) && !Down(18) && !Down(91) && !Down(92) &&
-            unchecked((uint)Environment.TickCount - LastInputTime()) >= (session.Active ? 500u : 120u);
+        bool Calm()
+        {
+            // Read before the clock: a key in between must not make the difference negative.
+            uint last = LastInputTime();
+            return !Down(16) && !Down(17) && !Down(18) && !Down(91) && !Down(92) &&
+                unchecked((uint)Environment.TickCount - last) >= (session.Active ? 500u : 120u);
+        }
 
         // Called on the thread of the proofreader. Null: not now. False: too late, or not certain enough.
         public bool? Amend(IDictionary<long, string> words, int stamp)
@@ -106,7 +116,9 @@ namespace XTyping
         // Applications show a space at the end of a line as one that does not break.
         internal static bool? Ends(string text, string trail)
         {
-            if (string.IsNullOrEmpty(text)) return null;
+            if (text == null) return null;
+            // It lets its text be read and there is none: the application emptied the field.
+            if (text.Length == 0) return trail.Length == 0;
             string Even(string s) => s.Replace('\u00A0', ' ').Normalize(NormalizationForm.FormC);
             return Even(text).EndsWith(Even(trail.Length > Reach ? trail.Substring(trail.Length - Reach) : trail), StringComparison.Ordinal);
         }

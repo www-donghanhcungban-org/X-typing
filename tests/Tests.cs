@@ -636,6 +636,8 @@ namespace XTyping
             if (args.Length == 2 && args[0] == "Speed") { Speed(args[1]); return 0; }
             if (args.Length == 2 && args[0] == "Suspects") { Suspects(args[1]); return 0; }
             if (args.Length > 1 && args[0] == "Gate") { Gate(args); return 0; }
+            if (args.Length > 1 && args[0] == "Mend") { Mend(args); return 0; }
+            if (args.Length == 3 && args[0] == "AmendFuzz") return AmendFuzz(int.Parse(args[1]), int.Parse(args[2])) == 0 ? 0 : 1;
             if (args.Length > 4 && args[0] == "Judge") { Judge(args); return 0; }
             if (args.Length > 2 && args[0] == "Spelling") { Spelling(args[1],args.Skip(2)); return 0; }
             if (args.Length == 3 && args[0] == "Exhaustive") { Exhaustive(args[1],args[2]); return 0; }

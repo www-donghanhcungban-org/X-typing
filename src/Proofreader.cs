@@ -21,8 +21,10 @@ namespace XTyping
     // others are put to a model, and only when the user chose one.
     internal sealed class Proofreader : IDisposable
     {
-        // From this margin the neighbours alone are right 98 times in 100.
-        internal const double Certain = 28;
+        // From this margin the neighbours alone are right 99 times in 100, and one right word in many
+        // thousands is changed. Measured with "Tests.exe Mend": 28 corrects half as many again, but spoils
+        // twice as many right ones.
+        internal static double Certain = 32;
         // A word at the end of the text waits this long for the next one to judge it by.
         internal static int Patience = 700;
 
@@ -41,9 +43,20 @@ namespace XTyping
         IJudge judge;
         bool remote;
         string label = "";
-        int calls, failures, resume;
+        // How often each service was asked today.
+        readonly Dictionary<string, int> calls = new Dictionary<string, int>();
+        int failures, resume;
         bool resting, stopped;
         DateTime day;
+        // Corrections that found no quiet moment while the user typed on.
+        sealed class Late
+        {
+            public IProofed Where;
+            public int When;
+            public Dictionary<long, string> Words;
+            public List<Tuple<string, string, string, string>> Notes;
+        }
+        Late late;
 
         // What the last request did, for the settings page. Raised on the worker's thread.
         public event Action<string> Said;
@@ -68,6 +81,7 @@ namespace XTyping
                 resting = stopped = false;
                 failures = 0;
                 passage = null;
+                late = null;
             }
         }
 
@@ -116,28 +130,33 @@ namespace XTyping
         }
 
         // A suspect in a passage, and the number of its word.
-        struct Case { public Suspect Suspect; public Question Question; public int At; public long Id; }
+        struct Case { public Question Question; public int At; public long Id; public bool Last; }
 
         // False when something still waits: a last word for its neighbour, or a slow judge for the end of the sentence.
         internal bool Consider(Passage now, IProofed where, int when, bool patient)
         {
+            Late again;
+            lock (door) { again = late; late = null; }
+            if (again != null && again.Where == where && again.When == when) Hand(again);
             bool complete = true, ended = Regex.IsMatch(now.Text, @"[.!?]\s*$");
             var sure = new List<Case>();
             var open = new List<Case>();
             List<Suspect> suspects = engine.Suspects(now.Text, out string masked);
+            masked = now.Veil(masked);
             foreach (Suspect s in suspects)
             {
                 int at = Array.IndexOf(now.Starts, s.Start);
-                if (at < 0) continue;
+                // Without the word before it, "tòi" of "tìm tòi" looks like a mistake.
+                if (at < 0 || at == 0 && now.Cut || s.Start < now.Hidden) continue;
                 lock (door) if (seen.Contains(now.Ids[at])) continue;
                 bool last = at == now.Ids.Length - 1 && Regex.IsMatch(now.Text, @"\p{L} +$");
                 if (last && !patient) { complete = false; continue; }
                 lock (door) if (settled.Contains(Around(now, at))) continue;
-                var found = new Case { Suspect = s, Question = engine.Ask(now.Text, s), At = at, Id = now.Ids[at] };
+                var found = new Case { Question = engine.Ask(now.Text, s), At = at, Id = now.Ids[at], Last = last };
                 (s.Margin >= Certain && !double.IsInfinity(s.Margin) ? sure : open).Add(found);
             }
             foreach (Case c in sure) See(c.Id);
-            if (sure.Count > 0) Deliver(where, when, now, sure.ToDictionary(c => c, c => 1), "cau");
+            if (sure.Count > 0) Deliver(where, when, masked, now, sure.ToDictionary(c => c, c => 1), "cau");
             if (open.Count == 0) return complete;
             IJudge asked;
             string by;
@@ -159,8 +178,13 @@ namespace XTyping
             var fixes = new Dictionary<Case, int>();
             for (int i = 0; i < open.Count; i++)
                 if (chosen.TryGetValue(i, out string word)) fixes[open[i]] = Array.IndexOf(open[i].Question.Options, word);
-                else lock (door) if (settled.Count < 4000) settled.Add(Around(now, open[i].At));
-            int changed = fixes.Count == 0 ? 0 : Deliver(where, when, now, fixes, by);
+                else lock (door)
+                {
+                    if (settled.Count < 4000) settled.Add(Around(now, open[i].At));
+                    // The next word may show what this one did not.
+                    if (open[i].Last) seen.Remove(open[i].Id);
+                }
+            int changed = fixes.Count == 0 ? 0 : Deliver(where, when, masked, now, fixes, by);
             Said?.Invoke($"Lần gần nhất: hỏi về {open.Count} từ, AI đổi {fixes.Count}, đã sửa {changed}, mất {unchecked(Environment.TickCount - start) / 1000.0:0.0} giây.");
             return complete;
         }
@@ -173,10 +197,12 @@ namespace XTyping
         bool Spend()
         {
             if (!remote) return true;
-            if (day != DateTime.Today) { day = DateTime.Today; calls = 0; }
+            if (day != DateTime.Today) { day = DateTime.Today; calls.Clear(); }
             int most = judge.Daily;
-            if (++calls <= most) return true;
-            if (calls == most + 1) Said?.Invoke("Đã đủ " + most + " lần hỏi AI hôm nay. Mai soát tiếp, phần trong máy vẫn chạy.");
+            calls.TryGetValue(label, out int used);
+            calls[label] = ++used;
+            if (used <= most) return true;
+            if (used == most + 1) Said?.Invoke("Đã đủ " + most + " lần hỏi AI hôm nay. Mai soát tiếp, phần trong máy vẫn chạy.");
             return false;
         }
         // Null when the judge did not answer; then nothing is asked for a while.
@@ -188,8 +214,9 @@ namespace XTyping
                 lock (door) if (asked == judge) { failures = 0; resting = false; }
                 return chosen;
             }
-            catch (AgentException e)
+            catch (Exception error)
             {
+                AgentException e = error as AgentException ?? new AgentException("Lỗi khi hỏi AI: " + error.GetType().Name + ".", false);
                 lock (door)
                     if (asked == judge)
                     {
@@ -211,7 +238,7 @@ namespace XTyping
             }
         }
         // The user may be in the middle of a word: wait for a pause, but not for long. Returns how many words changed.
-        int Deliver(IProofed where, int when, Passage now, Dictionary<Case, int> picks, string by)
+        int Deliver(IProofed where, int when, string masked, Passage now, Dictionary<Case, int> picks, string by)
         {
             var words = new Dictionary<long, string>();
             var notes = new List<Tuple<string, string, string, string>>();
@@ -220,16 +247,23 @@ namespace XTyping
                 string from = pick.Key.Question.Options[0], to = pick.Key.Question.Options[pick.Value];
                 lock (door) if (declined.Contains(from + ">" + to)) continue;
                 words[pick.Key.Id] = to;
-                notes.Add(Tuple.Create(by, from, to, Regex.Match(now.Text.Substring(0, now.Starts[pick.Key.At]), @"\p{L}+(?= $)").Value));
+                notes.Add(Tuple.Create(by, from, to, Regex.Match(masked.Substring(0, now.Starts[pick.Key.At]), @"\p{L}+(?= $)").Value));
             }
-            for (int i = 0; words.Count > 0 && i < 60; i++)
+            return words.Count == 0 ? 0 : Hand(new Late { Where = where, When = when, Words = words, Notes = notes });
+        }
+        internal static int Tries = 60;
+        int Hand(Late item)
+        {
+            for (int i = 0; i < Tries; i++)
             {
-                bool? changed = where.Amend(words, when);
-                if (changed == true) { engine.Journal?.Fixed(notes); return words.Count; }
+                bool? changed = item.Where.Amend(item.Words, item.When);
+                if (changed == true) { engine.Journal?.Fixed(item.Notes); return item.Words.Count; }
                 if (changed == false) return 0;
-                lock (door) if (closing) return 0;
+                lock (door) if (closing || mode == Proofing.Off) return 0;
                 Thread.Sleep(100);
             }
+            // Once more when the next word is finished.
+            lock (door) if (mode != Proofing.Off) late = item;
             return 0;
         }
 
@@ -268,6 +302,7 @@ namespace XTyping
                     if (chosen != null) engine.Journal?.Fixed(chosen.Select(c => Tuple.Create(by, open[c.Key].Options[0], c.Value, "")));
                 }
                 var mended = new StringBuilder(sentence);
+                lock (door) fixes.RemoveAll(f => declined.Contains(f.Key.Options[0] + ">" + f.Value));
                 foreach (var fix in fixes.OrderByDescending(f => f.Key.Start)) mended.Remove(fix.Key.Start, fix.Key.Length).Insert(fix.Key.Start, fix.Value);
                 better.Append(mended);
             }

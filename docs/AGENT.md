@@ -5,14 +5,14 @@ Ngày đối chiếu 23/12/2026. Quyết định: D-015. Mặc định tắt.
 ## Cách chạy
 
 1. Gõ xong một từ, `Doubt.cs` xét 16 từ vừa gõ ngay trên máy. Từ bị nghi khi tiếng Việt không có nó, khi một từ dễ nhầm hợp với hai từ bên cạnh hơn hẳn (điểm chênh từ 10), hoặc khi nó chưa từng đi với từ bên cạnh mà bản đổi hỏi/ngã cũng là một từ (`đang sữa nhà`). Không nghi thì dừng ở đây, không hỏi ai.
-2. Điểm chênh từ 28 trở lên: sửa ngay bằng thống kê, không cần AI.
+2. Điểm chênh từ 32 trở lên: sửa ngay bằng thống kê, không cần AI. Từ đầu của đoạn không được xét khi không biết chữ đứng trước nó: thiếu `tìm` thì `tòi` trông như gõ sai.
 3. Còn lại mới hỏi AI, nếu người dùng đã chọn. Câu hỏi gồm đoạn văn có đánh dấu từ nghi sai và tối đa sáu từ để chọn cho mỗi chỗ. AI chỉ được chọn trong danh sách đó. Câu trả lời ngoài danh sách, trùng số hoặc không đọc được bị bỏ.
 4. `Errands.cs` thay từ trên màn hình khi không có phím nào đang nhấn và đã ngưng gõ ít nhất 120 ms (500 ms nếu đang gõ dở một từ). Trước khi thay, X-Typing đọc lại chữ trước con trỏ. Khác thì bỏ. Ứng dụng không cho đọc thì chỉ sửa trong 40 ký tự gần nhất.
-5. Backspace ngay sau đó trả lại chữ cũ. Cặp từ bị trả lại không được đề nghị nữa cho tới khi mở lại X-Typing.
+5. Backspace ngay sau đó trả lại chữ cũ. Cặp từ bị trả lại, hoặc bị xóa đi rồi gõ lại như cũ, không được đề nghị nữa cho tới khi mở lại X-Typing. Từ có trong từ điển riêng không bao giờ bị nghi.
 
 Không chạy trong Terminal, thanh địa chỉ, trình soạn mã, chế độ gõ trực tiếp (Ctrl+Alt+F8) và ô mật khẩu.
 
-Dịch vụ lỗi thì nghỉ 30 giây rồi tăng dần tới 15 phút, hoặc đúng thời gian máy chủ yêu cầu (`Retry-After`). Khóa sai thì dừng hẳn cho tới khi lưu lại. Mỗi ngày hỏi tối đa 1.000 lần, CLI 300, Groq 100. Bộ đếm về 0 khi mở lại X-Typing.
+Dịch vụ lỗi thì nghỉ 30 giây rồi tăng dần tới 15 phút, hoặc đúng thời gian máy chủ yêu cầu (`Retry-After`). Khóa sai thì dừng hẳn cho tới khi lưu lại. Mỗi ngày hỏi tối đa 1.000 lần, CLI 300, Groq 100, đếm riêng từng dịch vụ. Bộ đếm về 0 khi mở lại X-Typing.
 
 ## Chọn AI
 
@@ -34,7 +34,7 @@ Dịch vụ lỗi thì nghỉ 30 giây rồi tăng dần tới 15 phút, hoặc 
 
 ## Dữ liệu và khóa
 
-Gửi đi: tối đa 16 từ vừa gõ. Cả cụm giữa hai dấu cách được thay bằng `#` nếu có chữ số, dấu chấm ở giữa hoặc một trong các ký tự `@ / \ _ = & % # ~ +`. Phần gõ tiếp sau một địa chỉ cũng vậy. Tên người viết bằng chữ, và phần sau dấu cách của một đường dẫn, không bị che. **Sửa đoạn đã dán** gửi từng câu có từ nghi sai, tối đa 40 câu mỗi lần bấm, câu dài quá 600 ký tự thì chỉ xét trong máy. Địa chỉ phải là https, hoặc http trong máy và mạng nội bộ. Không đi theo chuyển hướng, không qua proxy khi dùng http. Mô hình Ollama có đuôi `cloud` được coi là dịch vụ bên ngoài.
+Gửi đi: tối đa 16 từ vừa gõ. Cả cụm giữa hai dấu cách được thay bằng `#` nếu có chữ số, dấu chấm ở giữa hoặc một trong các ký tự `@ / \ _ = & % # ~ +`. Phần gõ tiếp sau một địa chỉ cũng vậy, và cả từ đầu tiên sau khi nhấp chuột vào một ô không cho đọc chữ. Tên người viết bằng chữ, và phần sau dấu cách của một đường dẫn, không bị che. **Sửa đoạn đã dán** gửi từng câu có từ nghi sai, tối đa 40 câu mỗi lần bấm, câu dài quá 600 ký tự thì chỉ xét trong máy. Địa chỉ phải là https, hoặc http trong máy và mạng nội bộ. Không đi theo chuyển hướng, không qua proxy khi dùng http. Mô hình Ollama có đuôi `cloud` được coi là dịch vụ bên ngoài.
 
 Khóa API (`Secret.cs`): không lưu khóa gốc. Khóa được mã hóa bằng DPAPI, phạm vi [CurrentUser](https://learn.microsoft.com/dotnet/api/system.security.cryptography.dataprotectionscope), kèm địa chỉ máy chủ đã nhập. Đổi địa chỉ thì khóa không dùng được. X-Typing chỉ giải mã lúc gọi, không hiện lại, và che khóa trong thông báo lỗi. Trước khi lưu có hộp cảnh báo, và có nút **Xóa khóa**.
 
@@ -65,7 +65,10 @@ Lỗi thật lấy từ [VSEC](https://arxiv.org/pdf/2111.00640) (9.255 lỗi tr
 | --- | --- |
 | Bộ lọc, điểm từ 10 | Bắt 60,8% số lỗi, có từ đúng trong danh sách 99,1%; hỏi ở 9,2% câu sạch |
 | Thêm nhóm hỏi/ngã | Thêm 195 lỗi (2,1%), có từ đúng 98%; hỏi thêm ở 4,5% câu sạch |
-| Tự sửa bằng thống kê, điểm từ 28 | 98,8% đúng; 0,2% là từ vốn đã đúng |
+| Tự sửa bằng thống kê, điểm từ 32, câu có lỗi | Gõ lại 8.020 câu (236.220 từ): đúng 698 lỗi, 5 lỗi thành từ sai khác, 1 từ đúng bị hỏng |
+| Như trên, câu đúng | Văn bản thật 44.584 từ: không hỏng từ nào. 202 câu có nhiều từ hiếm và từ địa phương (3.020 từ): hỏng 3 (`rau đay`, `Bà mế`, `O nớ`) |
+
+Mức 28 sửa được 1.051 lỗi nhưng hỏng 9 từ đúng; mức 36 sửa 468 và hỏng 1.
 
 Hỏi mô hình trong vùng lưỡng lự. Mẫu nhỏ, chỉ để so sánh tương đối:
 
@@ -78,7 +81,7 @@ Hỏi mô hình trong vùng lưỡng lự. Mẫu nhỏ, chỉ để so sánh tư
 
 Mỗi CLI chỉ thử 21 câu mẫu. Groq và các API có khóa chưa gọi thật, chỉ kiểm bằng máy chủ giả trong bộ kiểm thử.
 
-Đo lại: `Tests.exe Gate <câu.tsv> [văn bản sạch]` và `Tests.exe Judge <câu.tsv> <địa chỉ|claude|codex> <mô hình> <giây>`. Khóa lấy từ biến môi trường `XT_KEY`.
+Đo lại: `Tests.exe Gate <câu.tsv> [văn bản sạch]`, `Tests.exe Mend <tệp câu> [patient] [mức]` (gõ từng câu như người dùng) và `Tests.exe Judge <câu.tsv> <địa chỉ|claude|codex> <mô hình> <giây>`. Khóa lấy từ biến môi trường `XT_KEY`.
 
 ## Nguồn địa chỉ và cách gọi
 
