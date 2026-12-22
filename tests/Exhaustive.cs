@@ -176,14 +176,26 @@ namespace XTyping
             Console.WriteLine($"{words.Count} syllables, {invalid} rejected, {typed} key sequences, {cased} wrong capitals or modern placement");
             foreach (var kv in totals) Console.WriteLine($"  {kv.Key,-22} {kv.Value[0],6} typed {kv.Value[1],5} wrong {kv.Value[2],5} of them in the frequency list");
             Real(vi);
-            Fuzz(20000);
+            Fuzz(20000, 7);
         }
 
+        static string AnyOrder(string word, Random random)
+        {
+            string low = word.ToLowerInvariant();
+            if (!Telex.Valid(low)) return KeysFor(word);
+            var orders = Orders(low).Values.ToList();
+            string keys = orders[random.Next(orders.Count)];
+            return low == word ? keys : word.Length > 1 && word == word.ToUpperInvariant() ? keys.ToUpperInvariant() :
+                char.ToUpperInvariant(keys[0]) + keys.Substring(1);
+        }
         // Text <file>: types running text and compares it with the original.
         static void Text(string path)
         {
-            foreach (bool capitals in new[] { false, true })
+            // The third pass types every word in a different order of marks.
+            foreach (string pass in new[] { "plain", "capitals", "orders" })
             {
+                bool capitals = pass == "capitals";
+                var random = new Random(3);
                 var engine = new Bilingual { Capitals = capitals };
                 int words = 0, wrong = 0, raised = 0;
                 var lost = new List<string>();
@@ -191,37 +203,15 @@ namespace XTyping
                 {
                     string text = line.Normalize().Replace('’', '\'').Trim();
                     if (text.Length == 0) continue;
-                    var session = new Session(engine);
-                    var sentence = new Sentence();
-                    sentence.Seed("");
-                    string screen = "", want = "";
+                    var keyboard = new Keyboard(engine);
+                    string want = "";
                     foreach (Match m in Regex.Matches(text, @"\p{L}+|[^\p{L}]"))
                     {
-                        string before = screen;
                         bool word = char.IsLetter(m.Value[0]);
-                        string keys = word && m.Value.Any(c => c > 127) ? KeysFor(Classic(m.Value)) : m.Value;
-                        foreach (char c in keys)
-                        {
-                            char key = c;
-                            bool active = session.Active;
-                            Edit edit = null;
-                            if (Bilingual.IsLatin(c))
-                            {
-                                if (sentence.Letter(c, !active) && capitals && !session.Literally) key = char.ToUpperInvariant(c);
-                                if (sentence.Raised && session.Camel(c)) session.Lower();
-                                edit = session.Letter(key, Alphabet.Unicode);
-                            }
-                            else if (char.IsLetter(c)) { sentence.Letter(c, !active); session.End(); }
-                            else
-                            {
-                                if (sentence.Raised && (key == '@' || ((key == ':' || key == '.') && session.IsAddress))) session.Lower();
-                                sentence.Other(c);
-                                if (char.IsDigit(c) || c == '@' || c == '_') { edit = session.Literal(); edit.Insert += c; }
-                                else if (" ,.;:!?".IndexOf(c) >= 0) edit = session.Commit(c);
-                                else { edit = session.Settle(c); if (edit != null) edit.Insert += c; }
-                            }
-                            screen = Apply(screen, edit ?? new Edit { Insert = key.ToString() });
-                        }
+                        string keys = word && m.Value.Any(c => c > 127) ?
+                            pass == "orders" ? AnyOrder(Classic(m.Value), random) : KeysFor(Classic(m.Value)) : m.Value;
+                        foreach (char c in keys) keyboard.Press(c);
+                        string screen = keyboard.Screen;
                         want += word ? Classic(m.Value) : m.Value;
                         if (word) { words++; continue; }
                         if (screen == want) continue;
@@ -232,11 +222,11 @@ namespace XTyping
                         string a = want.Substring(from), b = from < screen.Length ? screen.Substring(from) : "";
                         if (a.ToLowerInvariant() == b.ToLowerInvariant()) { raised++; lost.Add("case\t" + want.Substring(Math.Max(0, from - 25)) + "\t" + b); }
                         else { wrong++; lost.Add("word\t" + want.Substring(Math.Max(0, from - 25)) + "\t" + b); }
-                        screen = want;
+                        keyboard.Screen = want;
                     }
                 }
-                File.WriteAllLines("dist/text-" + (capitals ? "capitals" : "plain") + ".tsv", lost, Encoding.UTF8);
-                Console.WriteLine($"{Path.GetFileName(path)}, capitals {(capitals ? "on" : "off")}: {words} words, {wrong} wrong, {raised} differ in case only");
+                File.WriteAllLines("dist/text-" + pass + "-" + Path.GetFileNameWithoutExtension(path) + ".tsv", lost, Encoding.UTF8);
+                Console.WriteLine($"{Path.GetFileName(path)}, {pass}: {words} words, {wrong} wrong, {raised} differ in case only");
             }
         }
 
@@ -257,58 +247,61 @@ namespace XTyping
             Console.WriteLine($"{total} written words with marks, {lost.Count} come out differently (dist/real.tsv)");
         }
 
-        // Random typing with going back. The model is simple: what is on screen before the
-        // current word never changes, no edit removes more than there is, Backspace shortens.
-        static void Fuzz(int rounds)
+        // Fuzz <rounds> <seed>: random typing with going back, F9, digits and brackets.
+        // Whatever is typed, the text before the current word never changes, no edit
+        // removes more than there is, and Backspace takes away exactly one character.
+        static int Fuzz(int rounds, int seed)
         {
-            var random = new Random(7);
-            var pool = Bilingual.Known.Select(KeysFor).Concat(Bilingual.Foreign.Where((w, i) => i % 40 == 0)).ToArray();
+            const string ends = " ,.!?:;()'\"-/\n5@_\0\t";
+            var random = new Random(seed);
+            var foreign = Bilingual.Foreign.Concat(Bilingual.Shared).ToArray();
+            var pool = Bilingual.Known.Select(KeysFor).ToArray();
             int broken = 0;
-            foreach (var code in new[] { Alphabet.Unicode, Alphabet.Vni, Alphabet.Tcvn, Alphabet.Decomposed })
-                for (int round = 0; round < rounds / 4; round++)
+            var codes = new[] { Alphabet.Unicode, Alphabet.Vni, Alphabet.Tcvn, Alphabet.Decomposed };
+            for (int round = 0; round < rounds; round++)
+            {
+                var code = codes[round % 4];
+                var engine = new Bilingual { Modern = random.Next(2) == 0, Capitals = random.Next(2) == 0, AutoCorrect = random.Next(5) > 0 };
+                var keyboard = new Keyboard(engine, code);
+                string Text() => Legacy.Decode(keyboard.Screen, code).Normalize();
+                // VNI and decomposed letters are two characters; after a bracket the word before it is
+                // no longer known and Backspace is the application's own.
+                bool single = code == Alphabet.Unicode || code == Alphabet.Tcvn;
+                var log = new StringBuilder();
+                try
                 {
-                    var engine = new Bilingual { Modern = round % 2 == 0 };
-                    var session = new Session(engine);
-                    string screen = "", log = "";
-                    try
+                    for (int step = 0; step < 12; step++)
                     {
-                        for (int step = 0; step < 12; step++)
+                        int kind = random.Next(12);
+                        string keys = kind < 4 ? new string('\b', random.Next(1, 7)) :
+                            kind == 4 ? string.Concat(Enumerable.Range(0, random.Next(1, 30)).Select(_ => (char)('a' + random.Next(26)))) :
+                            kind < 8 ? foreign[random.Next(foreign.Length)] : pool[random.Next(pool.Length)];
+                        if (kind > 3) keys += ends[random.Next(ends.Length)];
+                        if (random.Next(9) == 0) keys = keys.ToUpperInvariant();
+                        foreach (char c in keys.Replace("\0", ""))
                         {
-                            string keys = random.Next(3) == 0 ? new string('\b', random.Next(1, 7)) :
-                                random.Next(8) == 0 ? string.Concat(Enumerable.Range(0, random.Next(1, 9)).Select(_ => (char)('a' + random.Next(26)))) :
-                                pool[random.Next(pool.Length)] + " ,.!?:\0"[random.Next(7)].ToString().Trim('\0');
-                            foreach (char c in keys)
-                            {
-                                log += c == '\b' ? '<' : c;
-                                string old = screen;
-                                Edit edit;
-                                if (c == '\b')
-                                {
-                                    edit = session.Backspace() ?? new Edit { Remove = Math.Min(1, screen.Length), Insert = "" };
-                                    if (edit.Remove > screen.Length) throw new Exception("removes too much");
-                                    screen = Apply(screen, edit);
-                                    if (old.Length > 0 && Legacy.Decode(screen, code).Normalize().Length > Legacy.Decode(old, code).Normalize().Length)
-                                        throw new Exception("Backspace made the text longer");
-                                    if (old.Length > 0 && screen == old) throw new Exception("Backspace did nothing");
-                                    continue;
-                                }
-                                edit = Bilingual.IsLatin(c) ? session.Letter(c, code) : session.Commit(c) ?? new Edit { Insert = c.ToString() };
-                                if (edit == null) edit = new Edit { Insert = c.ToString() };
-                                if (edit.Remove > screen.Length) throw new Exception("removes too much");
-                                screen = Apply(screen, edit);
-                                int kept = old.Length;
-                                while (kept > 0 && " ,.!?:".IndexOf(old[kept - 1]) < 0) kept--;
-                                if (!screen.StartsWith(old.Substring(0, kept), StringComparison.Ordinal)) throw new Exception("changed an earlier word");
-                                if (!Bilingual.IsLatin(c) && !screen.EndsWith(c.ToString(), StringComparison.Ordinal)) throw new Exception("lost the separator");
-                            }
+                            log.Append(c == '\b' ? '<' : c == '\t' ? '^' : c);
+                            string old = keyboard.Screen, before = Text();
+                            keyboard.Press(c);
+                            string after = Text();
+                            // A correction that was just made is taken back as a whole.
+                            if (c == '\b' && before.Length > 0 && (single ? after.Length != before.Length - 1 : after.Length > before.Length || keyboard.Screen.Length >= old.Length) &&
+                                !(before.Length > 1 && " ,.!?:;".IndexOf(before[before.Length - 1]) >= 0)) throw new Exception("Backspace took " + (before.Length - after.Length));
+                            int kept = before.Length;
+                            while (kept > 0 && (char.IsLetter(before[kept - 1]) || c == '\b' && kept == before.Length)) kept--;
+                            if (!after.StartsWith(before.Substring(0, kept), StringComparison.Ordinal)) throw new Exception("changed an earlier word");
+                            if (c != '\b' && c != '\t' && !char.IsLetter(c) && !after.EndsWith(c.ToString(), StringComparison.Ordinal))
+                                throw new Exception("lost the separator");
                         }
                     }
-                    catch (Exception ex)
-                    {
-                        if (++broken <= 12) Console.WriteLine($"  fuzz {code} {ex.Message}: {log} -> [{Legacy.Decode(screen, code)}]");
-                    }
                 }
-            Console.WriteLine($"{rounds} random sessions, {broken} broken");
+                catch (Exception ex)
+                {
+                    if (++broken <= 8) Console.WriteLine($"  fuzz {code} {ex.Message}: {log.ToString().Replace("\n", "⏎")} -> [{Text().Replace("\n", "⏎")}]");
+                }
+            }
+            Console.WriteLine($"{rounds} random sessions with seed {seed}, {broken} broken");
+            return broken;
         }
     }
 }

@@ -63,7 +63,8 @@ namespace XTyping
         internal static readonly HashSet<string> Shared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // Abbreviations only when typed in capitals: VAR is not vả.
         static readonly HashSet<string> Capitalised = new HashSet<string> {
-            "VAR", "UPS", "US", "OS", "MOS", "MW", "KW", "GW", "IMF", "OIF", "VAST", "NIST", "GIS", "DOS", "FAST", "WHO", "LAS" };
+            "VAR", "UPS", "US", "OS", "MOS", "MW", "KW", "GW", "IMF", "OIF", "VAST", "NIST", "GIS", "DOS", "FAST", "WHO", "LAS",
+            "AFF", "SARS", "ARN", "ASAP", "ORM" };
         internal static bool IsForeign(string raw) => Foreign.Contains(raw) || Capitalised.Contains(raw) || Unit(raw);
         // iOS, kW, eSIM: one small letter and then only capitals.
         static bool Unit(string raw)

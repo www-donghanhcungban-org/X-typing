@@ -391,7 +391,7 @@ namespace XTyping
                             writableText = false.Equals(locked);
                             // An empty one-line box may want a name or a code, so only documents
                             // and multi-line boxes are read, and only before typing starts.
-                            if (allowDirect && Volatile.Read(ref composingEpoch) != version && (type == ControlType.Document ||
+                            if (allowDirect && Volatile.Read(ref composingEpoch) != version && (type == ControlType.Document || chat ||
                                 (NativeEditor(ClassOf(focus)) && (GetWindowLong(focus,-16) & 4) != 0))) before = TextBefore(ranges[0]);
                             if (!direct) font = ranges[0].GetAttributeValue(TextPattern.FontNameAttribute) as string;
                         }
@@ -643,7 +643,7 @@ namespace XTyping
             if (now != composingEpoch) { session.Reset(); composingEpoch = now; placed = false; }
             var requested = Volatile.Read(ref manual);
             if (requested != null && GetForegroundWindow() != requested.Window) { CancelDirect(); return false; }
-            Field from = current;
+            Field from = vk == 13 && sentence.Prose ? current : null;
             bool handled = Compose(vk,scan,extended,requested != null);
             if (vk == 9 || vk == 13 || vk == 27)
             {
@@ -651,7 +651,7 @@ namespace XTyping
                 if (requested != null) CancelDirect();
                 else if (current?.Terminal != true) Reset();
                 session.Reset();
-                line = vk == 13 ? from : null;
+                line = from;
                 lineEpoch = Volatile.Read(ref epoch);
             }
             return handled;

@@ -283,27 +283,48 @@ namespace XTyping
             Eq(Page("TOOI. DDI"), "TÔI. ĐI", "already capitals");
             Eq(Page("gias 1.5 trieeuj. xong"), "Giá 1.5 triệu. Xong", "a decimal point");
             Eq(Page("xong. iOS vaf iPhone. eSIM"), "Xong. iOS và iPhone. eSIM", "names that start small");
+            foreach (string line in new[] { "admin", "chào em", "" })
+            {
+                var typed = new Sentence();
+                typed.Seed(line == "" ? null : "");
+                foreach (char c in line) if (c == ' ') typed.Other(c); else typed.Letter(c, false);
+                Eq(typed.Prose, line == "chào em", "a line of text [" + line + "]");
+            }
             Eq(Page("ddawng ), roof"), "Đăng ), rồ", "brackets");
         }
-        // Types into a sentence tracker and a session the way the editor does.
-        static string Page(string keys)
+        // What the editor and the keyboard hook do with each key, on a plain string.
+        sealed class Keyboard
         {
-            var session = new Session(new Bilingual());
-            var sentence = new Sentence();
-            sentence.Seed("");
-            string screen = "";
-            foreach (char typed in keys)
+            readonly Bilingual engine;
+            readonly Session session;
+            readonly Sentence sentence = new Sentence();
+            readonly Alphabet code;
+            public string Screen = "";
+            public Keyboard(Bilingual engine, Alphabet code = Alphabet.Unicode)
+            {
+                this.engine = engine;
+                this.code = code;
+                session = new Session(engine);
+                sentence.Seed("");
+            }
+            public void Press(char typed)
             {
                 char c = typed;
                 bool active = session.Active;
                 Edit edit = null;
-                if (c == '\b') { edit = session.Backspace() ?? new Edit { Remove = 1, Insert = "" }; sentence.Erase(active, session.Active); }
+                if (c == '\b')
+                {
+                    edit = session.Backspace() ?? new Edit { Remove = Math.Min(1, Screen.Length), Insert = "" };
+                    sentence.Erase(active, session.Active);
+                }
+                else if (c == '\t') edit = session.Toggle() ?? new Edit { Insert = "" }; // stands for F9
                 else if (Bilingual.IsLatin(c))
                 {
-                    if (sentence.Letter(c, !active) && !session.Literally) c = char.ToUpperInvariant(c);
+                    if (sentence.Letter(c, !active) && engine.Capitals && !session.Literally) c = char.ToUpperInvariant(c);
                     if (sentence.Raised && session.Camel(typed)) session.Lower();
-                    edit = session.Letter(c, Alphabet.Unicode);
+                    edit = session.Letter(c, code);
                 }
+                else if (char.IsLetter(c)) { sentence.Letter(c, !active); session.End(); }
                 else
                 {
                     if (sentence.Raised && (c == '@' || ((c == ':' || c == '.') && session.IsAddress))) session.Lower();
@@ -312,9 +333,14 @@ namespace XTyping
                     else if (" ,.;:!?".IndexOf(c) >= 0) edit = session.Commit(c);
                     else { edit = session.Settle(c); if (edit != null) edit.Insert += c; }
                 }
-                screen = Apply(screen, edit ?? new Edit { Insert = c.ToString() });
+                Screen = Apply(Screen, edit ?? new Edit { Insert = c.ToString() });
             }
-            return screen;
+        }
+        static string Page(string keys)
+        {
+            var keyboard = new Keyboard(new Bilingual());
+            foreach (char c in keys) keyboard.Press(c);
+            return keyboard.Screen;
         }
         static void Encodings()
         {
@@ -540,6 +566,7 @@ namespace XTyping
         {
             Console.OutputEncoding = Encoding.UTF8;
             if (args.Length == 3 && args[0] == "Soak") { WindowsInput.Soak(int.Parse(args[1]),int.Parse(args[2])); return 0; }
+            if (args.Length == 3 && args[0] == "Fuzz") return Fuzz(int.Parse(args[1]),int.Parse(args[2])) == 0 ? 0 : 1;
             if (args.Length == 2 && args[0] == "Text") { Text(args[1]); return 0; }
             if (args.Length == 3 && args[0] == "Exhaustive") { Exhaustive(args[1],args[2]); return 0; }
             if (args.Length == 3 && args[0] == "Lexicon") { Lexicon(args[1],args[2]); return 0; }
@@ -562,6 +589,7 @@ namespace XTyping
             Engine();
             Encodings();
             Capitals();
+            Eq(Fuzz(4000,1),0,"random typing");
             Suggestions();
             Compatibility();
             UpdateTests.Run((value,label) => Eq(value,true,label));

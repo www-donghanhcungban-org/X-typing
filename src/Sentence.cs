@@ -23,6 +23,8 @@ namespace XTyping
         // Whether the current word got its capital from here and not from the user.
         public bool Raised => raised;
 
+        // Several words, so a text or a message and not a user name.
+        public bool Prose => before.ToString().Trim().IndexOf(' ') > 0;
         public void Forget() => Seed(null);
         // Text before the caret; null when it is not known, "" at the start of a line.
         public void Seed(string text)
