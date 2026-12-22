@@ -17,7 +17,7 @@ namespace XTyping
         const string Repo = "www-donghanhcungban-org/X-typing";
         const string Latest = "https://api.github.com/repos/" + Repo + "/releases/latest";
         internal const string Downloads = "https://github.com/" + Repo + "/releases/download/";
-        const int Limit = 16 * 1024 * 1024;
+        const int Limit = 16 * 1024 * 1024, SignatureLimit = 1024;
         internal static readonly Version Current = typeof(Updates).Assembly.GetName().Version;
 
         public sealed class Release
@@ -38,8 +38,8 @@ namespace XTyping
         internal sealed class Package
         {
             public Version Version;
-            public Asset File;
-            public byte[] Bytes;
+            public Asset File, Signature;
+            public byte[] Bytes, SignatureBytes;
         }
         internal static Package Parse(string json,Version current)
         {
@@ -49,19 +49,33 @@ namespace XTyping
                 throw new InvalidDataException("Bản phát hành không hợp lệ.");
             var next = new Version(r.tag_name.Substring(1) + ".0");
             if (next <= current) return null;
-            Asset found = null;
+            Asset found = null, signature = null;
             foreach (var a in r.assets ?? new Asset[0])
             {
-                if (a?.name != "X-Typing.exe") continue;
-                if (found != null || a.state != "uploaded" || a.size <= 0 || a.size > Limit ||
+                bool exe = a?.name == "X-Typing.exe";
+                if (!exe && a?.name != "X-Typing.exe.sig") continue;
+                if ((exe ? found : signature) != null || a.state != "uploaded" || a.size <= 0 ||
+                    a.size > (exe ? Limit : SignatureLimit) ||
                     a.browser_download_url != Downloads + r.tag_name + "/" + a.name ||
                     !Regex.IsMatch(a.digest ?? "",@"\Asha256:[0-9a-f]{64}\z"))
                     throw new InvalidDataException("Tệp cập nhật không hợp lệ.");
-                found = a;
+                if (exe) found = a; else signature = a;
             }
             if (found == null) throw new InvalidDataException("Chưa có tệp EXE.");
-            return new Package { Version = next, File = found };
+            return new Package { Version = next, File = found, Signature = signature };
         }
+        // The release digest comes from the same place as the file. Only this signature
+        // proves that the maintainer's key, which GitHub never holds, approved the EXE.
+        internal static bool Signed(byte[] bytes,byte[] signature,string publicKey)
+        {
+            if (string.IsNullOrEmpty(publicKey) || signature == null) return false;
+            using (var rsa = new RSACryptoServiceProvider { PersistKeyInCsp = false })
+            {
+                rsa.FromXmlString(publicKey);
+                return rsa.VerifyData(bytes,"SHA256",signature);
+            }
+        }
+        internal static bool CanInstall => UpdateKey.Public.Length != 0;
         static byte[] Read(string url,int max,bool asset)
         {
             var uri = new Uri(url);
@@ -104,7 +118,10 @@ namespace XTyping
         {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.SystemDefault;
             var p = Parse(Encoding.UTF8.GetString(Read(Latest,524288,false)),Current);
-            if (p != null) p.Bytes = Read(p.File.browser_download_url,p.File.size,true);
+            // Without a key or a signature there is nothing to install, only a version to announce.
+            if (p == null || !CanInstall || p.Signature == null) return p;
+            p.SignatureBytes = Read(p.Signature.browser_download_url,p.Signature.size,true);
+            p.Bytes = Read(p.File.browser_download_url,p.File.size,true);
             return p;
         }
         internal static string Digest(byte[] bytes)
@@ -112,8 +129,10 @@ namespace XTyping
             using (var hash = SHA256.Create())
                 return "sha256:" + BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();
         }
-        internal static void Install(Package p,string path)
+        internal static void Install(Package p,string path,string publicKey = null)
         {
+            if (!Signed(p.Bytes,p.SignatureBytes,publicKey ?? UpdateKey.Public))
+                throw new InvalidDataException("Chữ ký bản cập nhật không hợp lệ.");
             if (p.Bytes.Length != p.File.size || Digest(p.Bytes) != p.File.digest || p.Version <= Current)
                 throw new InvalidDataException("Sai kích thước, phiên bản hoặc SHA-256.");
             var current = typeof(Updates).Assembly.GetName();
@@ -165,6 +184,15 @@ namespace XTyping
                     if (package == null)
                     {
                         if (manual) MessageBox.Show("Bạn đang dùng bản mới nhất.","X-Typing");
+                        return;
+                    }
+                    if (package.Bytes == null)
+                    {
+                        string found = "Có bản " + package.Version.ToString(3) +
+                            ". Tải tại github.com/www-donghanhcungban-org/X-typing/releases.";
+                        notice.Text = found;
+                        if (manual) MessageBox.Show(found,"X-Typing");
+                        else tray.ShowBalloonTip(5000,"X-Typing",found,ToolTipIcon.Info);
                         return;
                     }
                     Updates.Install(package,Application.ExecutablePath);
