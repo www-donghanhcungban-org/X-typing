@@ -1,6 +1,6 @@
 # X-Typing 1.3.0 RC1 · 21/12/2026
 
-**Đã cài thử trên máy, chưa phát hành công khai.** Tệp chạy tại `C:\X-Enterprise\X-Typing.exe`. Phiên bản sản phẩm 1.3.0-rc.1, số assembly 1.2.99.0 để trình cập nhật có thể nhận bản ổn định 1.3.0. SHA-256 `4DB750E90E911E07E6EB6DF62A50D5892E7BDEC791A7352572948DF3CDCD3946`.
+**Đã cài thử trên máy, chưa phát hành công khai.** Phiên bản sản phẩm 1.3.0-rc.1, số assembly 1.2.99.0 để trình cập nhật có thể nhận bản ổn định 1.3.0. SHA-256 `4DB750E90E911E07E6EB6DF62A50D5892E7BDEC791A7352572948DF3CDCD3946`.
 
 ## Kiểm tra
 
@@ -26,8 +26,8 @@ Bộ thử đưa từng phím của `tieengs vieetj` vào bộ xử lý rồi ki
 - `dist/Tests.exe LiveFields` ghi dist/fields.log. Với trình duyệt xem hướng dẫn trong ENGINE.md. Các lần mất tiêu điểm phải chạy lại, không tính là đạt.
 - `dist/Tests.exe Corpus dist/Viet74K.txt` còn 553/9065 chuỗi khác nguồn, gồm 11/7632 âm tiết qua bộ lọc. Không dùng kết quả này để khẳng định hỗ trợ toàn bộ tiếng Việt.
 - Quyết định D-006 trong docs/autopilot/DECISIONS.md. Xem các ca kiểm tra trong tests/Fields.cs.
-- Để quay lại, thoát hoàn toàn X-Typing, giữ bản RC1 ở tên khác, sao chép `C:\X-Enterprise\X-Typing.exe.before-1.3-RC1-20261221200915.bak` về tên X-Typing.exe rồi chạy lại với --tray.
+- Để quay lại, thoát hoàn toàn X-Typing, giữ bản RC1 ở tên khác, sao chép tệp sao lưu trước RC1 về tên X-Typing.exe rồi chạy lại với --tray.
 
 ## Chưa đủ điều kiện phát hành
 
-C-001 đang ở giai đoạn 1, giai đoạn 2–3 bị khóa. release-check NO-GO do thiếu BLUEPRINT.md, sổ audit, cây Git không sạch và lệnh acceptance bị guard chặn. Không thay đổi chính sách cổng. Tệp dự án nằm trong thư mục con chưa được Git theo dõi, còn các tệp ở gốc Git báo đã xóa. Không commit hay đưa các thay đổi đó lên GitHub. Chưa có quyết định GO-NO-GO được ký.
+C-001 đang ở giai đoạn 1, giai đoạn 2–3 bị khóa. release-check NO-GO do thiếu BLUEPRINT.md, sổ audit, cây Git không sạch và lệnh acceptance bị guard chặn. Không thay đổi chính sách cổng. Đoạn này ghi tại thời điểm RC1; mã nguồn đã được commit ở gốc kho ngày 22/12/2026. Chưa có quyết định GO-NO-GO được ký.
