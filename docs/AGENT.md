@@ -79,7 +79,9 @@ Hỏi mô hình trong vùng lưỡng lự. Mẫu nhỏ, chỉ để so sánh tư
 | qwen3.5-9b trong máy (LM Studio) | 49/57 | 5/48 trên câu sạch | 1,3 giây |
 | qwen3.5-9b, nhóm hỏi/ngã | 11/16 | 3/30 | 1,3 giây |
 
-Mỗi CLI chỉ thử 21 câu mẫu. Groq và các API có khóa chưa gọi thật, chỉ kiểm bằng máy chủ giả trong bộ kiểm thử.
+Mỗi CLI chỉ thử 21 câu mẫu, trước khi thêm `--strict-mcp-config` cho Claude Code. Groq và các API có khóa chưa gọi thật, chỉ kiểm bằng máy chủ giả trong bộ kiểm thử.
+
+Chưa kiểm được: thay chữ qua móc bàn phím trong cửa sổ thật (bước 4). Phần này mới được kiểm bằng phiên gõ mô phỏng: 81.000 lần sửa và 61.000 lần hoàn tác ngẫu nhiên ở bốn bảng mã. `Tests.exe LiveHook` cần giành tiêu điểm, máy dùng để dựng bản này không cho chương trình chạy nền làm vậy. Hãy chạy nó từ một cửa sổ PowerShell và không chạm bàn phím trong một phút.
 
 Đo lại: `Tests.exe Gate <câu.tsv> [văn bản sạch]`, `Tests.exe Mend <tệp câu> [patient] [mức]` (gõ từng câu như người dùng) và `Tests.exe Judge <câu.tsv> <địa chỉ|claude|codex> <mô hình> <giây>`. Khóa lấy từ biến môi trường `XT_KEY`.
 

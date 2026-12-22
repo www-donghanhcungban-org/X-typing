@@ -572,7 +572,7 @@ namespace XTyping
             }
             // Nothing is written down that hangs on an address, nor one as the word before.
             Past ahead = past.Count > 0 ? past[past.Count - 1] : new Past { Text = "", Tail = " " };
-            counted = fix != raw && !Quiet && !linked && !blind && ahead.Tail.EndsWith(" ", StringComparison.Ordinal);
+            counted = fix != raw && !Quiet && !plain && !linked && !blind && ahead.Tail.EndsWith(" ", StringComparison.Ordinal);
             if (counted) engine.Journal?.Fixed("tu", screen, fix, ahead.Linked || ahead.Blind || ahead.Tail != " " ? "" : ahead.Text);
             string before = shown, word = Legacy.Encode(fix, alphabet), after = word + separator;
             Edit changes = Edit.Between(before, after);

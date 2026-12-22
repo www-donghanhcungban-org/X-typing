@@ -540,6 +540,9 @@ namespace XTyping
                     var hushed = new Session(b) { Quiet = true };
                     TypeAll(hushed, "beenhj vieenj nghanhf \b");
                     TypeAll(new Session(b), "congty/nghanhf ");
+                    var bar = new Session(b);
+                    foreach (char c in "nghanhf") bar.Letter(c, Alphabet.Unicode);
+                    bar.Commit(' ', true);
                     journal.Flush(true);
                     Eq(File.Exists(words), false, "nothing is written down there");
                     TypeAll(new Session(b), "chij Nguyeetj nghanhf ");

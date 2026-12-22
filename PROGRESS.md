@@ -12,7 +12,7 @@ Phiên bản 1.6.0 (nhánh này): trợ lý AI soát cả câu, nhật ký, máy
 
 1. Chủ dự án merge PR #14 (guard chặn agent merge), rồi mở PR cho feat/ai-proofread.
 2. Ký và đăng v1.5.0: `python3 build.py Sign` cần khóa riêng của chủ dự án. EXE dựng trên máy này chưa ký.
-3. Thử tay trong Word, Excel, Zalo, AutoCAD, Firefox, Windows Terminal: chưa thử với 1.5.0.
+3. Thử tay trong Word, Excel, Zalo, AutoCAD, Firefox, Windows Terminal: chưa thử với 1.5.0. Với 1.6.0, chạy `dist/Tests.exe LiveHook` từ một cửa sổ PowerShell: chưa chạy được.
 4. Đo bộ nhớ của 1.5.0 sau một ngày dùng thật (AUD-PERF-001).
 
 ## Quyết định
