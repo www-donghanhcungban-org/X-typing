@@ -307,13 +307,17 @@ namespace XTyping
         static int LiveHook()
         {
             Application.EnableVisualStyles();
+            var shared = new Bilingual();
             using (var form = new Form { Text = "X-Typing • Kiểm tra móc bàn phím", Width = 460, Height = 200, TopMost = true })
-            using (var adapter = new WindowsInput { AcceptSimulated = true })
+            using (var reader = new Proofreader(shared))
+            using (var adapter = new WindowsInput(shared) { AcceptSimulated = true, Proof = reader })
             {
                 async Task<bool> Keys(string text)
                 {
                     foreach (char c in text)
                     {
+                        // A pause, long enough for a correction to arrive.
+                        if (c == '…') { await Task.Delay(1500); continue; }
                         bool upper = char.IsUpper(c), shift = upper || "()!?:@".IndexOf(c) >= 0;
                         int vk = c == '\n' ? 13 : c == '\b' ? 8 : c == '\f' ? 20 : c == '(' ? 57 : c == ')' ? 48 : c == '!' ? 49 : c == '?' ? 191 :
                             c == '@' ? 50 : c == '.' ? 190 : c == ',' ? 188 : c == ':' ? 186 : c == '/' ? 191 : c == '-' ? 189 : char.ToUpperInvariant(c);
@@ -362,6 +366,18 @@ namespace XTyping
                             await Check(Lines(),caps + c[0],c[1]);
                             if (c[0].IndexOf('@') < 0) await Check(new RichTextBox(),caps + c[0],c[1]);
                         }
+                        // A word corrected after it was finished: while nothing else is typed, behind a word that
+                        // is still being typed, taken back, and not at all once Enter has been pressed.
+                        var judge = new Oracle { Answer = (text,questions) => questions.Select((q,i) => new { q,i }).Where(x => x.q.Options.Contains("sửa")).ToDictionary(x => x.i,x => "sửa") };
+                        reader.Use(Proofing.Model,judge,false,"test");
+                        foreach (string[] c in new[] {
+                            new[] { "tooi ddang suwax nhaf …","Tôi đang sửa nhà " }, new[] { "tooi ddang suwax nhaf ddeer…","Tôi đang sửa nhà để" },
+                            new[] { "tooi ddang suwax nhaf ddeer… owr ","Tôi đang sửa nhà để ở " }, new[] { "ho ddang suwax cuwar …\b","Ho đang sữa cửa " } })
+                        {
+                            await Check(Lines(),caps + c[0],c[1]);
+                            await Check(new RichTextBox(),caps + c[0],c[1]);
+                        }
+                        reader.Use(Proofing.Off,null,false,"");
                         // A box that completes what is typed: "tie" shows "tie dài" with " dài" selected.
                         var source = new AutoCompleteStringCollection();
                         source.AddRange(new[] { "tie dài","vie xa" });

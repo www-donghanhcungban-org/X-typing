@@ -14,10 +14,15 @@ namespace XTyping
         static readonly Regex Ascii = new Regex("^[a-zA-Z]+$", RegexOptions.Compiled);
         // Replaced as a whole: the keyboard hook reads it from its own thread.
         volatile Dictionary<string, string> custom = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        volatile HashSet<string> chosen = new HashSet<string>();
 
         // Off means every key passes through untouched.
         public bool Vietnamese { get; set; } = true;
         public bool AutoCorrect { get; set; } = true;
+        // Counts what was corrected and taken back. Null when the user does not want that.
+        public Journal Journal { get; set; }
+        // Told when the user takes back a correction made with the whole sentence in view.
+        internal Action<string, string> Declined;
         public bool Modern { get; set; }
         // Capital letter at the start of a line and of a sentence.
         public bool Capitals { get; set; } = true;
@@ -39,6 +44,7 @@ namespace XTyping
                     throw new FormatException("Kiểm tra dòng “" + line + "”. Nhập một từ hoặc phím=từ.");
                 pending[key] = value;
             }
+            chosen = new HashSet<string>(pending.Values.Select(v => Older(v.ToLowerInvariant())));
             custom = pending;
         }
         public string Matching(string raw) => MatchCase(raw, Telex.Compose(raw.ToLowerInvariant(), Modern));
@@ -125,6 +131,33 @@ namespace XTyping
         }
     }
 
+    // The finished words in front of the caret, to be looked at again as a sentence.
+    internal sealed class Passage
+    {
+        public string Text;
+        // Every word keeps its number, however much is typed after it.
+        public long[] Ids;
+        public int[] Starts;
+        // Something unknown stands before the first word, so its neighbours do not tell enough.
+        public bool Cut;
+        // Words that may be part of an address: no space has followed yet (hue. may become hue.tran@...),
+        // or what stands before them could not be read. They are not examined and stay on this computer.
+        public bool[] Unsure;
+        // Words with a space or nothing before them.
+        public bool[] Alone;
+        public string Veil(string masked)
+        {
+            var text = new StringBuilder(masked);
+            for (int i = 0; i < Starts.Length; i++)
+                if (Unsure[i])
+                    for (int c = Starts[i]; c < (i + 1 < Starts.Length ? Starts[i + 1] : masked.Length); c++)
+                        if (!char.IsWhiteSpace(text[c])) text[c] = '#';
+            return text.ToString();
+        }
+        // The word before this one, unless it hangs on something else.
+        public string Ahead(string masked, int at) => at > 0 && Alone[at - 1] ? Regex.Match(masked.Substring(0, Starts[at]), @"\p{L}+(?= $)").Value : "";
+    }
+
     // Shared by the in-app editor and the Windows input adapter.
     internal sealed class Session
     {
@@ -132,11 +165,17 @@ namespace XTyping
         {
             public string Raw, Shown, Text; // Text is Shown in Unicode
             public Alphabet Code;
-            public int Gap; // separators typed after the word
+            public string Tail; // separators typed after the word
             public Context Before; // what was known before this word
+            public long Id;
+            public string Run; // what stood right before the word
+            public string Was; // before Amend
         }
         readonly Bilingual engine;
         readonly List<Past> past = new List<Past>();
+        static long words;
+        // Words as they were before Amend changed them, so one Backspace can take it back.
+        List<Past> amended;
         Context context = new Context();
         string raw = "", shown = "", screen = ""; // screen is shown in Unicode
         bool alternate, passthrough, resumed;
@@ -148,6 +187,23 @@ namespace XTyping
         string typed, corrected;
         Past undone; // the word before that correction
         bool kept; // the user took a correction back: leave the word alone
+        // What stands between the last space and the word being typed: the word may go on an address.
+        // Kept as text, whatever becomes of the words themselves.
+        string run = "";
+        // For what could not be read, and for a run that already is an address, a path or a number.
+        const char Unread = '\uFFFF';
+        const string Address = "@";
+        static bool Blind(string run) => run.IndexOf(Unread) >= 0;
+        static string Short(string run) => Bilingual.Hides(run) || run.Length > 100 ? Address : run;
+        // The word before the first remembered one is not known.
+        bool cut;
+        // A word that Amend had changed was opened again: what it was, and what it became.
+        string was, became;
+        string heldTyped, heldCorrected; // for when Amend is taken back
+        // Corrections that are written down when a space shows that they are not in an address.
+        readonly List<Slip> slips = new List<Slip>();
+        // Nothing typed here is written down: an address bar, code, or direct mode.
+        public bool Quiet { get; set; }
         Alphabet alphabet;
         public Session(Bilingual engine) { this.engine = engine; }
         public bool Active => raw.Length > 0;
@@ -157,10 +213,38 @@ namespace XTyping
         // Anything that may move the caret forgets the finished words too.
         public void Reset(bool literalUntilSpace = false)
         {
+            Forget();
+            passthrough = literalUntilSpace;
+            run = Unread.ToString();
+            cut = true;
+            slips.Clear();
+        }
+        void Forget()
+        {
             Clear();
             past.Clear();
             context.Forget();
-            passthrough = literalUntilSpace;
+            passthrough = false;
+            amended = null;
+            was = null;
+            cut = false;
+        }
+        // What stands before the caret, when that is known: the next word may go on an address.
+        // It begins with U+FFFF when there is more before it.
+        public void Join(string before, Alphabet code = Alphabet.Unicode)
+        {
+            if (Active || past.Count > 0) return;
+            if (before == null) before = Unread.ToString();
+            if (code == Alphabet.Vni || code == Alphabet.Tcvn) before = Legacy.Decode(before, code);
+            run = Short(Regex.Match(before, @"\S*\z").Value);
+            cut = Blind(run) || Regex.IsMatch(before, @"[\p{L}\p{M}] *\z");
+        }
+        // A space ends the run.
+        void Close(string whole)
+        {
+            if (slips.Count == 0) return;
+            if (!Bilingual.Hides(whole) && !Blind(whole)) engine.Journal?.Fixed(slips);
+            slips.Clear();
         }
         void Clear()
         {
@@ -188,9 +272,16 @@ namespace XTyping
         // before them is composing again.
         void Reopen()
         {
-            if (past.Count == 0) return;
+            if (past.Count == 0) { run = Unread.ToString(); cut = true; return; }
             Past last = past[past.Count - 1];
-            if (--last.Gap > 0) { past[past.Count - 1] = last; return; }
+            last.Tail = last.Tail.Substring(0, last.Tail.Length - 1);
+            if (last.Tail.Length > 0)
+            {
+                past[past.Count - 1] = last;
+                string whole = last.Run + last.Text + last.Tail;
+                run = Short(whole.Substring(whole.LastIndexOf(' ') + 1));
+                return;
+            }
             past.RemoveAt(past.Count - 1);
             Restore(last);
         }
@@ -201,6 +292,9 @@ namespace XTyping
             screen = last.Text;
             alphabet = last.Code;
             context = last.Before;
+            run = last.Run;
+            was = last.Was;
+            became = last.Text;
             resumed = true;
             verbatim = raw == screen;
         }
@@ -260,14 +354,87 @@ namespace XTyping
                 }
             return null;
         }
-        void Remember(string keys, string word, string unicode, Context before)
+        void Remember(string keys, string word, string unicode, Context before, char separator, long id)
         {
             // A dictionary abbreviation must not come back over the word it became.
             if (engine.IsRule(keys) || engine.Choose(keys) != unicode) keys = engine.Spell(unicode);
-            if (keys == null) { past.Clear(); return; }
-            if (past.Count == 16) past.RemoveAt(0);
-            past.Add(new Past { Raw = keys, Shown = word, Text = unicode, Code = alphabet, Gap = 1, Before = before });
+            // Typed again the way it was: the correction was not wanted.
+            if (string.Equals(was, unicode, StringComparison.OrdinalIgnoreCase)) engine.Declined?.Invoke(was, became);
+            was = null;
+            if (keys == null) { past.Clear(); cut = true; return; }
+            if (past.Count == 16) { past.RemoveAt(0); cut = true; }
+            past.Add(new Past { Raw = keys, Shown = word, Text = unicode, Code = alphabet, Tail = separator.ToString(), Before = before, Run = run, Id = id });
         }
+        // The finished words that Amend can still reach.
+        public Passage Review()
+        {
+            var text = new StringBuilder();
+            var starts = new int[past.Count];
+            for (int i = 0; i < past.Count; i++)
+            {
+                starts[i] = text.Length;
+                // The rest of an address stays out of it.
+                text.Append(Bilingual.Joined(past[i].Run) ? new string('#', past[i].Text.Length) : past[i].Text).Append(past[i].Tail);
+            }
+            string all = text.ToString();
+            int end = all.LastIndexOf(' ');
+            return new Passage { Text = all, Starts = starts, Ids = past.Select(p => p.Id).ToArray(), Cut = cut,
+                Unsure = past.Select((p, i) => starts[i] > end || Blind(p.Run)).ToArray(), Alone = past.Select(p => p.Run.Length == 0).ToArray() };
+        }
+        // The same words and the one being typed, exactly as the application should show them.
+        public string Trail => string.Concat(past.Select(p => p.Shown + p.Tail)) + shown;
+        // How far back from the caret these words begin. Zero when none of them is there any more.
+        public int Reach(IDictionary<long, string> fixes)
+        {
+            int length = shown.Length, reach = 0;
+            for (int i = past.Count - 1; i >= 0; i--)
+            {
+                length += past[i].Shown.Length + past[i].Tail.Length;
+                if (fixes.TryGetValue(past[i].Id, out string word) && word != past[i].Text) reach = length;
+            }
+            return reach;
+        }
+        // Replaces finished words, wherever they now stand before the caret. The word being
+        // typed stays as it is. Null when none of them is there any more. What could not be replaced
+        // is taken out of fixes.
+        public Edit Amend(IDictionary<long, string> fixes)
+        {
+            var before = new List<Past>();
+            Edit changes = Swap(p =>
+            {
+                string keys;
+                if (!fixes.TryGetValue(p.Id, out string word) || word == p.Text || (keys = engine.Spell(word)) == null) return p;
+                before.Add(p);
+                p.Was = p.Text;
+                p.Raw = keys;
+                p.Text = word;
+                p.Shown = Legacy.Encode(word, p.Code);
+                return p;
+            });
+            foreach (long id in fixes.Keys.Where(k => !before.Any(p => p.Id == k)).ToList()) fixes.Remove(id);
+            if (before.Count == 0) return null;
+            heldTyped = typed;
+            heldCorrected = corrected;
+            typed = corrected = null;
+            amended = before;
+            return changes;
+        }
+        Edit Swap(Func<Past, Past> change)
+        {
+            string old = Trail;
+            bool any = false;
+            for (int i = 0; i < past.Count; i++)
+            {
+                Past next = change(past[i]);
+                if (next.Text == past[i].Text) continue;
+                any = true;
+                past[i] = next;
+                (i + 1 < past.Count ? past[i + 1].Before : context).Follow(next.Text);
+            }
+            return any ? Edit.Between(old, Trail) : null;
+        }
+        // Whether the last Backspace took a change back instead of deleting something.
+        public bool Restored { get; private set; }
         string Result()
         {
             if (!plain && !alternate && context.English == 0 && engine.Paired(raw, context.Previous)) return engine.Matching(raw);
@@ -284,6 +451,7 @@ namespace XTyping
         }
         public Edit Letter(char c, Alphabet target, bool capital = false)
         {
+            amended = null;
             if (passthrough) return null;
             if (!Active)
             {
@@ -304,7 +472,23 @@ namespace XTyping
         }
         public Edit Backspace()
         {
-            Stranded = false;
+            Stranded = Restored = false;
+            if (amended != null)
+            {
+                List<Past> before = amended;
+                amended = null;
+                foreach (Past now in past)
+                    foreach (Past then in before) if (then.Id == now.Id) engine.Declined?.Invoke(then.Text, now.Text);
+                Edit back = Swap(p => before.Any(b => b.Id == p.Id) ? Older(p, before.Find(b => b.Id == p.Id)) : p);
+                if (back != null)
+                {
+                    Restored = true;
+                    typed = heldTyped;
+                    corrected = heldCorrected;
+                    foreach (Past p in before) engine.Journal?.Undone(p.Id, false);
+                    return back;
+                }
+            }
             if (!Active)
             {
                 if (corrected != null)
@@ -314,6 +498,8 @@ namespace XTyping
                     if (past.Count > 0) past.RemoveAt(past.Count - 1);
                     Restore(undone);
                     kept = true;
+                    Slip slip = slips.Find(s => s.Word == undone.Id);
+                    if (slip != null) slip.Undone = true; else engine.Journal?.Undone(undone.Id, true);
                     return undo;
                 }
                 // Erasing ends literal mode, as after a mistyped digit.
@@ -323,8 +509,15 @@ namespace XTyping
             }
             return Erase();
         }
+        // The word as it was, with the separators as they are.
+        static Past Older(Past now, Past before)
+        {
+            before.Tail = now.Tail;
+            return before;
+        }
         public Edit Toggle()
         {
+            amended = null;
             if (!Active) return null;
             alternate = !alternate;
             return Update();
@@ -344,21 +537,30 @@ namespace XTyping
         {
             Edit delta = Edit.Between(shown, raw);
             Reset(true);
+            run = Address;
+            cut = false;
             return delta;
         }
         // A separator finished the word. A non-null edit already contains the
         // separator, so the caller must not send the original key as well.
         // The keys as typed when the word on screen is not Vietnamese. This cannot be taken
         // back (Enter, a bracket), so a guess must be surer, and a Terminal gets none.
+        // next: '\0' for a key that is not known; the word may go on then.
         public Edit Settle(char next = '\0', bool guess = false)
         {
+            amended = null;
+            string whole = run + screen;
             string fix = !Active || alternate || !verbatim || kept ? null : recased || next == '\'' && Bilingual.Contracted(raw) ? raw : Fix(guess || resumed ? Careful : Plain);
             if (fix != raw && (!guess || resumed || next == '\'')) fix = null;
             Edit changes = fix == null ? null : Edit.Between(shown, Legacy.Encode(fix, alphabet));
             // A bracket or an apostrophe does not end the sentence.
             Context sentence = context.Copy();
             if (Active) sentence.Add(raw, fix ?? screen);
-            Reset();
+            // What follows starts anew, as after a full stop.
+            Forget();
+            bool space = char.IsWhiteSpace(next);
+            if (space) Close(whole);
+            run = space ? "" : Short(whole + (next == '\0' ? Unread : next));
             context = sentence;
             return changes;
         }
@@ -369,21 +571,25 @@ namespace XTyping
         // plain: an address bar or code, where a full stop is rarely the end of a sentence.
         public Edit Commit(char separator, bool plain = false)
         {
+            string whole = run + screen;
             Edit changes = Finish(separator, plain);
+            if (separator == ' ') Close(whole);
+            run = separator == ' ' ? "" : Short(whole + separator);
             // Applications turn :D and ;) into pictures, so nothing is certain before them.
-            if (separator == ':' || separator == ';') past.Clear();
+            if (separator == ':' || separator == ';') { past.Clear(); cut = false; }
             return changes;
         }
         Edit Finish(char separator, bool plain)
         {
-            if (passthrough) { Reset(); return null; }
+            amended = null;
+            if (passthrough) { Forget(); return null; }
             if (!Active)
             {
-                typed = corrected = null;
+                typed = corrected = was = null;
                 if (past.Count > 0)
                 {
                     Past last = past[past.Count - 1];
-                    last.Gap++;
+                    last.Tail += separator;
                     past[past.Count - 1] = last;
                 }
                 return null;
@@ -391,6 +597,7 @@ namespace XTyping
             // A reopened word was edited on purpose: only the typed keys may come back there.
             // A full stop may sit inside an address, so a guess must be surer.
             Context earlier = context.Copy();
+            long id = System.Threading.Interlocked.Increment(ref words);
             string fix = alternate || this.plain || !verbatim || kept ? null : Fix(separator != '.' ? 0 : plain && !resumed ? Plain : Careful);
             if (fix == null || (fix != raw && (resumed || plain && separator == '.')))
             {
@@ -398,20 +605,26 @@ namespace XTyping
                 if (recased)
                 {
                     Edit lower = Edit.Between(shown, Legacy.Encode(Result(), alphabet) + separator);
-                    Reset();
+                    Forget();
                     return lower;
                 }
-                Remember(raw, shown, screen, earlier);
+                Remember(raw, shown, screen, earlier, separator, id);
                 Clear();
                 return null;
+            }
+            if (fix != raw && !Quiet && !plain)
+            {
+                // The word before is left out when it hangs on something else.
+                Past ahead = past.LastOrDefault();
+                slips.Add(new Slip { Word = id, By = Journal.Typing, From = screen, To = fix, Before = ahead.Run == "" && ahead.Tail == " " ? ahead.Text : "" });
             }
             string before = shown, word = Legacy.Encode(fix, alphabet), after = word + separator;
             Edit changes = Edit.Between(before, after);
             // Raw keys given back are what the user typed: there is nothing to undo.
             bool restored = fix == raw;
             context.Add(raw, fix);
-            undone = new Past { Raw = raw, Shown = shown, Text = screen, Code = alphabet, Before = earlier };
-            Remember(raw, word, fix, earlier);
+            undone = new Past { Raw = raw, Shown = shown, Text = screen, Code = alphabet, Before = earlier, Run = run, Id = id };
+            Remember(raw, word, fix, earlier, separator, id);
             Clear();
             if (!restored)
             {

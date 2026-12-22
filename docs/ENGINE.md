@@ -22,6 +22,8 @@ Móc bàn phím và chuột chạy trên luồng riêng có vòng nhận thông 
 
 Gợi ý bên ngoài yêu cầu bật thêm tùy chọn trong giao diện. Khi chọn, kiểm tra lại cửa sổ, trường, vị trí, nguyên văn và vùng vừa chọn. Không đọc toàn tài liệu và không dùng clipboard để thay từ. Tính năng phụ thuộc độ chính xác của UI Automation từng ứng dụng.
 
+Trợ lý soát cả câu (`Doubt.cs`, `Proofreader.cs`, `Agent.cs`, `Cli.cs`, `Errands.cs`, `Journal.cs`, `Secret.cs`) được mô tả ở [AGENT.md](AGENT.md).
+
 ## Kiểm thử
 
 Chạy `pwsh -File ./build.ps1` để kiểm tra biên dịch, kết quả từng phím, lùi phím, ưu tiên ngôn ngữ, mã hóa hai chiều, từ trộn mã, giới hạn kiểu ô và Windows Forms. Kiểm thử UI dùng cửa sổ thử ẩn, chọn nút trong bảng gợi ý, xác nhận chỉ một từ thay đổi, hoàn tác, kiểm tra khi văn bản gốc đã đổi.

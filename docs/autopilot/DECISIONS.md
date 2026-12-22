@@ -85,3 +85,24 @@
 - Chọn: Mô hình kênh nhiễu với bảng tần suất từ Wikipedia, Wiktionary, FrequencyWords (CC BY-SA 4.0), hệ số khớp trên lỗi thật VSEC
 - Lý do (tiêu chí chất lượng cuối): Lỗi thật ra đúng tăng từ 26% lên 73%, từ có nghĩa không bị đổi, 2,4 ms mỗi từ, giấy phép cho phân phối; mô hình nơ-ron quá nặng cho móc bàn phím
 - Đường lùi: Xóa Spelling.cs, Lexicon.cs, syllables.txt và tham số resource trong hai tệp build; khôi phục Correction.cs ở beac575
+
+### D-015 · 2026-12-22T20:52:27+00:00 · Dùng AI sửa chính tả theo câu như thế nào
+
+- Phương án: (1) Lọc nghi ngờ trong máy, thống kê tự sửa khi rất chắc, AI chỉ chọn trong danh sách khi lưỡng lự; người dùng chọn Groq miễn phí, mô hình trong máy, CLI đã đăng nhập hoặc API; tắt sẵn · (2) Gửi mọi câu cho AI viết lại · (3) Chỉ dùng thống kê, không có AI
+- Chọn: Lọc nghi ngờ trong máy, thống kê tự sửa khi rất chắc, AI chỉ chọn trong danh sách khi lưỡng lự; người dùng chọn Groq miễn phí, mô hình trong máy, CLI đã đăng nhập hoặc API; tắt sẵn
+- Lý do (tiêu chí chất lượng cuối): Không gửi gì khi không nghi sai, AI không thể chèn chữ lạ, mất mạng vẫn chạy; đo được 98,8% đúng ở phần tự sửa. Khóa API mã hóa DPAPI gắn với một máy chủ. CLI gọi mô hình thấp nhất mức medium theo yêu cầu chủ dự án, không tắt hook
+- Đường lùi: Đặt Cách soát về Tắt; hoặc xóa Agent, Assistant, Cli, Doubt, Errands, Journal, Proofreader, Secret trong src và thư mục server
+
+### D-016 · 2026-12-22T21:27:02+00:00 · Từ mức chênh nào thống kê được tự sửa mà không hỏi ai
+
+- Phương án: (1) 28: sửa 1.051 lỗi, hỏng 9 từ đúng · (2) 32: sửa 698 lỗi, hỏng 4 từ đúng, văn bản thật không hỏng từ nào · (3) 36: sửa 468 lỗi, hỏng 1 từ đúng
+- Chọn: 32: sửa 698 lỗi, hỏng 4 từ đúng, văn bản thật không hỏng từ nào
+- Lý do (tiêu chí chất lượng cuối): Đổi một từ đúng tệ hơn để sót một từ sai; lỗi dưới mức này vẫn được hỏi AI nếu bật. Đo bằng Tests.exe Mend trên 236.220 từ có lỗi và 47.604 từ đúng
+- Đường lùi: Đổi Proofreader.Certain trong src/Proofreader.cs
+
+### D-017 · 2026-12-22T22:35:51+00:00 · Khi nào một từ vừa gõ được soát theo câu, gửi đi hoặc ghi nhật ký
+
+- Phương án: (1) Chỉ sau dấu cách hoặc xuống dòng, vì hue. có thể thành hue.tran@…; từ sát dấu câu mà chưa có dấu cách thì chờ · (2) Ngay sau dấu câu, kiểm địa chỉ bằng phần đã gõ · (3) Ngay sau dấu câu nhưng chỉ dùng thống kê trong máy
+- Chọn: Chỉ sau dấu cách hoặc xuống dòng, vì hue. có thể thành hue.tran@…; từ sát dấu câu mà chưa có dấu cách thì chờ
+- Lý do (tiêu chí chất lượng cuối): Ngay sau dấu chấm chưa thể biết là hết câu hay giữa địa chỉ email; bản cũ đã gửi phần đầu email. Đổi lại sửa được 660 lỗi thay vì 698 trên 236.220 từ, không hỏng thêm từ đúng. Phần chữ từ dấu cách gần nhất được nhớ nguyên văn thay cho hai cờ, nên mọi đường xóa danh sách từ đều giữ được nó
+- Đường lùi: Bỏ điều kiện starts[i] > end trong Session.Review (src/Bilingual.cs)

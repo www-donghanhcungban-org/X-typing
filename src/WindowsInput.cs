@@ -9,7 +9,8 @@ using System.Windows.Forms;
 
 namespace XTyping
 {
-    // A session-only input method. No network, clipboard or file access.
+    // A session-only input method. No network, clipboard or file access: a sentence with a suspect
+    // word is only handed to Proofreader, and only when the user turned that on.
     // Never call slow accessibility providers on the low-level input callback.
     internal sealed partial class WindowsInput : IDisposable
     {
@@ -161,7 +162,8 @@ namespace XTyping
             mouseHandle = pointer;
             keyboardHandle = keys;
             ready.Set();
-            while (GetMessage(out _,IntPtr.Zero,0,0) > 0) { }
+            while (GetMessage(out Message message,IntPtr.Zero,0,0) > 0)
+                if (message.Id == Job) RunJobs();
             UnhookWindowsHookEx(keys);
             UnhookWindowsHookEx(pointer);
         }
@@ -625,6 +627,11 @@ namespace XTyping
         {
             if (vk == 32) return ' '; // with Shift held too
             if (vk >= 0x60 && vk <= 0x69) return (char)('0' + vk - 0x60);
+            // The numeric keypad. Its decimal key depends on the layout and stays unknown.
+            if (vk == 0x6A) return '*';
+            if (vk == 0x6B) return '+';
+            if (vk == 0x6D) return '-';
+            if (vk == 0x6F) return '/';
             foreach (char c in " ,.;:!?@_0123456789\"'()[]{}<>/\\|-+=*&^%$#~`")
             {
                 short key = scan(c);
@@ -696,10 +703,13 @@ namespace XTyping
                     SameIdentity(line.Identity,c.Identity);
                 // Enter may also have picked a suggestion or started a search. Then the text
                 // goes on, usually with a space.
-                sentence.Seed(c.Before ?? (newLine && vk >= 65 && vk <= 90 ? "" : null));
+                string before = c.Before ?? (newLine && vk >= 65 && vk <= 90 ? "" : null);
+                sentence.Seed(before);
+                session.Join(before,Target == Alphabet.Auto ? c.Encoding : Target);
                 line = null;
             }
             bool shift = Down(16), active = session.Active;
+            session.Quiet = c.Plain || c.Direct;
             if (vk == 0x78 && active && !shift) return Emit(session.Toggle(), c);
             if (vk == 8 && !shift)
             {
@@ -707,7 +717,7 @@ namespace XTyping
                 Edit erase = session.Backspace();
                 // Left to the application, the key would only clear the suggested text.
                 if (erase == null && known && Suggesting(c)) erase = new Edit { Remove = 1, Insert = "" };
-                sentence.Erase(active,session.Active || session.Stranded);
+                if (!session.Restored) sentence.Erase(active,session.Active || session.Stranded);
                 return Emit(erase, c);
             }
             if (vk >= 65 && vk <= 90)
@@ -729,9 +739,11 @@ namespace XTyping
             {
                 // The edit already ends with the separator.
                 edit = session.Commit(typed, c.Plain);
-                return edit != null && Emit(edit, c);
+                bool sent = edit != null && Emit(edit, c);
+                if (!c.Plain && !c.Direct && c.Epoch == Volatile.Read(ref epoch)) Proof?.Note(this,session.Review(),c.Epoch);
+                return sent;
             }
-            else if (EndsWord(vk)) edit = session.Settle(typed, !c.Terminal && !c.Plain);
+            else if (EndsWord(vk)) edit = session.Settle(vk == 13 ? '\n' : vk == 9 ? '\t' : typed, !c.Terminal && !c.Plain);
             else { session.End(); return false; }
             // Send the key again after the text, so that it cannot arrive first.
             return edit != null && (edit.Remove > 0 || edit.Insert.Length > 0) && Emit(edit, c) && Press(vk,scan,extended);

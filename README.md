@@ -1,6 +1,6 @@
 # X-Typing
 
-Bộ gõ tiếng Việt cho Windows 10/11 x64. Gõ ngoại tuyến, có ô soạn thảo, gợi ý dưới chuột, từ điển riêng và bộ chuyển mã. Chưa ký số.
+Bộ gõ tiếng Việt cho Windows 10/11 x64. Gõ ngoại tuyến, trợ lý AI soát chính tả là tùy chọn và tắt sẵn, có ô soạn thảo, gợi ý dưới chuột, từ điển riêng và bộ chuyển mã. Chưa ký số.
 
 ## Bắt đầu
 
@@ -86,6 +86,23 @@ Bật sẵn; tắt bằng ô **Tự sửa từ sai** hoặc menu khay, lựa ch�
 
 Muốn dùng bên ngoài, giữ gõ toàn hệ thống và chọn **Cả ứng dụng khác**. Ứng dụng đích phải có tiêu điểm, hỗ trợ Windows UI Automation và cho phép chọn từ. Nếu không xác minh được chính xác vị trí, nội dung hoặc quyền sửa, X-Typing bỏ qua. Một số trình duyệt, vùng vẽ CAD, terminal hoặc cửa sổ chạy quyền cao có thể không hỗ trợ. Dùng ô soạn và sao chép khi cần.
 
+### Trợ lý AI soát cả câu
+
+Tắt sẵn. Mở trang **Trợ lý AI**, chọn cách soát rồi bấm **Lưu và thử**. Sau mỗi từ, X-Typing kiểm tra ngay trong máy xem câu có từ nghi sai không (`sử dung`, `đang sữa nhà`). Không nghi thì không hỏi ai.
+
+- **Trong máy, không dùng AI**: chỉ sửa khi thống kê rất chắc. Không gửi gì ra ngoài.
+- **Hỏi AI khi lưỡng lự**: từ chắc thì sửa ngay trong máy, từ lưỡng lự mới hỏi AI. AI chỉ được chọn trong tối đa sáu từ do máy đưa ra, không tự viết thêm.
+
+Chưa có gì thì dùng **Groq**, có gói miễn phí:
+
+1. Trong trang **Trợ lý AI**, bấm **Lấy khóa miễn phí**, đăng nhập Groq rồi tạo khóa. Groq yêu cầu từ 18 tuổi và ghi dịch vụ không dành cho mục đích tiêu dùng.
+2. Dán khóa vào ô **Khóa API**, chọn **Hỏi AI khi lưỡng lự**, bấm **Lưu và thử** và đọc cảnh báo trước khi đồng ý.
+3. Gói miễn phí cho khoảng 100 lần hỏi mỗi ngày. Hết lượt thì phần soát trong máy vẫn chạy.
+
+AI cũng có thể là mô hình trong máy (Ollama, LM Studio, llama.cpp, vLLM), dịch vụ có khóa API (Claude, OpenAI, Gemini, DeepSeek, Mistral, Grok, OpenRouter và các bên khác), hoặc **Claude Code** và **Codex** đã đăng nhập trên máy. Hai công cụ này dùng mô hình thấp nhất, mức suy nghĩ medium. Mỗi lần hỏi tính vào gói hoặc tài khoản của bạn.
+
+Từ được sửa ngay cả khi bạn đã gõ sang từ sau. Nhấn Backspace ngay sau đó để lấy lại, X-Typing sẽ không đề nghị cặp từ ấy nữa cho tới khi mở lại. Không chạy ở Terminal, thanh địa chỉ, trình soạn mã và ô mật khẩu. **Sửa đoạn đã dán** cũng soát từng câu khi trợ lý đang bật. Chi tiết và số đo: [docs/AGENT.md](docs/AGENT.md).
+
 ## Từ có nhiều cách hiểu
 
 Bộ gõ xét phím gốc và quy tắc âm tiết. Đây là cách đoán theo từ, có thể sai với tên riêng, từ hiếm hoặc từ hợp lệ ở cả hai ngôn ngữ. Gợi ý gồm các từ tiếng Việt gần giống và biến thể dấu, không phải từ điển đầy đủ.
@@ -110,11 +127,19 @@ Trong **Chuyển mã**, dán văn bản, kiểm tra nguồn được nhận di�
 
 ## Quyền riêng tư
 
-Không lưu lịch sử gõ, không huấn luyện từ nội dung, không gửi văn bản qua mạng. Chỉ cài móc bàn phím và chuột trong phiên khi bật gõ toàn hệ thống. Bỏ qua ô được Windows đánh dấu là mật khẩu. Terminal và cửa sổ Zalo có thể nhận phím khi không xác định được loại ô. Nhận diện phụ thuộc ứng dụng đích. Tắt gõ toàn hệ thống trước khi nhập dữ liệu nhạy cảm. Tùy chọn gợi ý bên ngoài đọc từ ngắn dưới chuột sau khi dừng. Khởi động cùng Windows là tùy chọn.
+Không lưu lịch sử gõ, không huấn luyện từ nội dung. Mặc định không gửi văn bản qua mạng. Ba việc sau tắt sẵn, mỗi việc bật riêng:
+
+- **Hỏi AI bên ngoài**: câu có từ nghi sai, tối đa 16 từ vừa gõ, được gửi tới bên bạn chọn. Nút **Sửa đoạn đã dán** gửi từng câu có từ nghi sai trong đoạn bạn chọn, tối đa 40 câu mỗi lần bấm. Số, email, địa chỉ và đường dẫn được che bằng `#`. Tên người viết bằng chữ vẫn nằm trong câu. Bên nhận xử lý theo điều khoản của họ. Chọn mô hình trong máy thì không gửi gì.
+- **Nhật ký**: `%LOCALAPPDATA%\X-Typing\corrections.jsonl`, chỉ có từ sai, từ đúng, từ đứng trước, cách sửa, ngày và việc bạn có lấy lại không. Từ viết hoa không được ghi vì có thể là tên riêng, từ nằm trong địa chỉ cũng không. Từ gõ ở Terminal, thanh địa chỉ, trình soạn mã và chế độ gõ trực tiếp không được ghi.
+- **Gửi về máy chủ**: các cặp từ như trên kèm số lần và phiên bản, tới địa chỉ bạn nhập. Từ chờ gửi nằm ở `unsent.jsonl` cùng thư mục, bị xóa khi gửi xong, khi tắt hoặc khi đổi máy chủ. Không có tên người dùng, tên máy hay câu văn.
+
+**Khóa API**: X-Typing không lưu khóa gốc. Khóa được Windows mã hóa bằng DPAPI cho tài khoản Windows hiện tại, gắn với đúng máy chủ đã nhập, chỉ giải mã lúc gọi và không hiện lại. DPAPI không chống được phần mềm chạy bằng chính tài khoản đó: máy có mã độc thì khóa không an toàn. Nên tạo khóa riêng, đặt giới hạn chi tiêu và thu hồi khi nghi bị lộ.
+
+Chỉ cài móc bàn phím và chuột trong phiên khi bật gõ toàn hệ thống. Bỏ qua ô được Windows đánh dấu là mật khẩu. Terminal và cửa sổ Zalo có thể nhận phím khi không xác định được loại ô. Nhận diện phụ thuộc ứng dụng đích. Tắt gõ toàn hệ thống trước khi nhập dữ liệu nhạy cảm. Tùy chọn gợi ý bên ngoài đọc từ ngắn dưới chuột sau khi dừng. Khởi động cùng Windows là tùy chọn.
 
 ## Dựng và kiểm tra
 
-Trên Windows x64 cần .NET Framework 4.8, PowerShell 7 và .NET SDK 8 trở lên. Không cần NuGet hoặc máy chủ.
+Trên Windows x64 cần .NET Framework 4.8, PowerShell 7 và .NET SDK 8 trở lên. Không cần NuGet hoặc máy chủ. Kiểm thử `server/report.py` cần thêm Python 3.13 trở lên.
 
 ```powershell
 pwsh -File ./build.ps1
