@@ -11,6 +11,12 @@ namespace XTyping
     {
         static string KeysFor(string word)
         {
+            string low = word.ToLowerInvariant();
+            if (low != word)
+            {
+                string keys = KeysFor(low);
+                return word.Length > 1 && word == word.ToUpperInvariant() ? keys.ToUpperInvariant() : char.ToUpperInvariant(keys[0]) + keys.Substring(1);
+            }
             string tone = "";
             string plain = Regex.Replace(word.Normalize(NormalizationForm.FormD), "[\u0301\u0300\u0309\u0303\u0323]", match =>
             {

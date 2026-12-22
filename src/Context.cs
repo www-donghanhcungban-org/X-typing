@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace XTyping
+{
+    // Some keys spell a word in both languages (of = ò, this = thí). The words just
+    // before them, in the same line of typing, tell which one is meant. Only this
+    // summary is kept, never the words.
+    internal sealed class Context
+    {
+        // Words that hold an English sentence together, and that no name is made of.
+        static readonly HashSet<string> Glue = Telex.Words(
+            "the and are was were that what have had will would with from they you your she we which when where who why does " +
+            "not but could should their our my be by it's don't about into than then some any all because being i'm " +
+            "i'll we're you're he's she's isn aren doesn didn wasn weren couldn wouldn shouldn");
+        // With a capital these begin an English sentence far more often than Hơ, Ì, Ò, Nơ, Í, Hí or Sê.
+        static readonly HashSet<string> Openers = new HashSet<string> { "How", "If", "Of", "Now", "Is", "His", "See" };
+        // Words of both languages whose Vietnamese twin is rare: English after an English word.
+        static readonly HashSet<string> Weak = Telex.Words(
+            "of if is now how his us has see seen list lists box rest low air sir docs bits sets lots hits tree beer dust toast beef " +
+            "chaos vast nest zoo runs cans vest boost tax bar bars");
+        // English only when a word of Glue was seen as well.
+        static readonly HashSet<string> Soft = Telex.Words("this last lost as too");
+        static readonly HashSet<string> Pairs = Telex.Words("pro+max xe+bus trạm+bus tuyến+bus bến+bus vé+bus");
+        int glue, distance;
+        bool english;
+        string previous = "";
+
+        public void Forget()
+        {
+            glue = distance = 0;
+            english = false;
+            previous = "";
+        }
+        public Context Copy() => (Context)MemberwiseClone();
+
+        // Call when a word is finished, with its keys and with the text it became.
+        public void Add(string keys, string shown)
+        {
+            bool ascii = shown.All(c => c < 128);
+            if (!ascii && Telex.Valid(shown)) { Forget(); previous = shown; return; }
+            if (Glue.Contains(shown)) glue++;
+            // "to", "in" and "can" exist in both languages and say nothing.
+            english = ascii && shown.Length > 1 && (shown != keys || Bilingual.IsForeign(shown) ||
+                Bilingual.Shared.Contains(shown) || !Telex.Valid(shown));
+            distance = english || Glue.Contains(shown) ? 0 : distance + 1;
+            if (distance > 5) Forget();
+            previous = shown;
+        }
+
+        // Whether keys that also spell a Vietnamese word are the English one here.
+        // late: they put a mark later than usual (there for thể, these for thế).
+        public bool Reads(string keys, bool late)
+        {
+            if (Pairs.Contains(previous + "+" + keys)) return true;
+            if (Weak.Contains(keys)) return glue > 0 || english || Openers.Contains(keys);
+            return glue > 1 || (glue > 0 && (late || Soft.Contains(keys)));
+        }
+    }
+}

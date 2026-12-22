@@ -10,6 +10,7 @@ namespace XTyping
     {
         // Kept whatever the Vietnamese reading is: computer terms, names of products,
         // and words whose Vietnamese twin (rết, tét, ứa) is far less common.
+        // Lowercase var, trans, quest, hasn, mono and ups are vả, trán, quét, hán, môn and úp.
         static readonly HashSet<string> Chosen = Telex.Words(@"
             reset resets test tests testing tester text next user users username
             server servers service services system systems windows window word words
@@ -44,20 +45,38 @@ namespace XTyping
             google facebook youtube zoom github gitlab outlook macbook airdrop dropbox
             autocad revit excel onedrive sharepoint wordpress photoshop chrome firefox
             android playstore appstore netflix shopee lazada tiktok instagram messenger
-            www dvd usb iso aws ios css https rss sms gps cpu ups isp ips pos sys sims phys pix ex mins vips reps
-            days term town down cost charm chest corn horn born burn turn trust trans virus visa usa asian photos
-            best most must boost chips quest guest queens adam mary gary refer honor norm parts taxi sofa hero
-            mono nasa casa iran arab host hosts const corp var
+            www dvd usb iso aws ios css https rss sms gps cpu isp ips pos sys sims phys pix ex mins vips reps
+            days term town down cost charm chest corn horn born burn turn trust virus visa usa asian photos
+            best most must boost chips guest queens adam mary gary refer honor norm parts taxi sofa hero
+            nasa casa iran arab host hosts const corp
             mafia apps xmas diff asians cafe cafes asus asin espn exp bios meters metres kids rolex casio boston
             howto homepage hometown chinatown karma paris rosa morse beethoven
-            doesn wasn isn hasn aren weren wouldn couldn shouldn didn hadn haven ain mustn needn");
+            wi moto motos oreo meme memes sos hex ajax trojan trojans porn porno homos er erm piss sis perm pisa poser moran norse dias nora dora cora
+            lira kira paso pero tux tox nix pax sox rosen susi asif isa por
+            her here room rooms past harm lose loser losers laura lisa mama per chose lips dawn boom dust sons wars sins tits
+            mere choir tore tips gown gowns surf doris thats pets tens loans liars ops gas sense verse
+            doesn wasn isn aren weren wouldn couldn shouldn didn hadn haven ain mustn needn");
 
         // From src/english.txt: words that Telex changes into something Vietnamese
         // does not use, and (Shared) words it changes into real Vietnamese ones.
         internal static readonly HashSet<string> Foreign = new HashSet<string>(Chosen, StringComparer.OrdinalIgnoreCase);
         internal static readonly HashSet<string> Shared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Abbreviations only when typed in capitals: VAR is not vả.
+        static readonly HashSet<string> Capitalised = new HashSet<string> {
+            "VAR", "UPS", "US", "OS", "MOS", "MW", "KW", "GW", "IMF", "OIF", "VAST", "NIST", "GIS", "DOS", "FAST", "WHO", "LAS" };
+        internal static bool IsForeign(string raw) => Foreign.Contains(raw) || Capitalised.Contains(raw) || Unit(raw);
+        // iOS, kW, eSIM: one small letter and then only capitals.
+        static bool Unit(string raw)
+        {
+            if (raw.Length < 2 || !char.IsLower(raw[0])) return false;
+            for (int i = 1; i < raw.Length; i++) if (!char.IsUpper(raw[i])) return false;
+            return true;
+        }
+        // Right before an apostrophe (hasn't, here's) the word is English even if it has a Vietnamese twin.
+        public static bool Contracted(string raw) => Foreign.Contains(raw) || Shared.Contains(raw);
         static Bilingual()
         {
+            Shared.UnionWith(new[] { "hasn", "quest", "var", "trans", "mono", "ups", "max", "docs" });
             using (var stream = typeof(Bilingual).Assembly.GetManifestResourceStream("XTyping.english.txt"))
             using (var reader = new StreamReader(stream))
                 for (string line; (line = reader.ReadLine()) != null; )

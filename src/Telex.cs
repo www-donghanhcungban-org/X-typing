@@ -23,7 +23,7 @@ namespace XTyping
         static readonly Dictionary<string, HashSet<string>> Closed = (
             "a:c ch m n ng nh p t|ă:c m n ng p t|â:c m n ng p t|e:c m n ng p t|ê:ch m n nh p t|" +
             "i:ch m n nh p t|iê:c m n ng p t|o:c m n ng p t|oa:c ch m n ng nh p t|oă:c m n ng p t|" +
-            "oe:m n t|oo:c n ng|ô:c m n ng p t|ôô:c ng|ơ:m n p t|u:c m n ng p t|uă:c m n ng p t|" +
+            "oe:c m n ng t|oo:c n ng|ô:c m n ng p t|ôô:c ng|ơ:m n p t|u:c m n ng p t|uă:c m n ng p t|" +
             "uâ:c n ng t|uê:ch n nh|uô:c m n ng t|uy:ch n nh p t|uyê:n t|ư:c m n ng t|ươ:c m n ng p t|" +
             "yê:m n ng t").Normalize().Split('|').ToDictionary(r => r.Split(':')[0], r => Words(r.Split(':')[1]));
         static readonly HashSet<string> Modern = Words("oa oe uy");
@@ -44,10 +44,10 @@ namespace XTyping
 
         static int Head(string s)
         {
-            // 'gi' itself is a syllable. In 'giếng' the i belongs to the rhyme.
+            // 'gi' itself is a syllable. In 'giếng' the i belongs to the rhyme, not in 'Giê'.
             if (s.Length >= 3 && Vowel(s[2]) &&
                 (s.StartsWith("qu", StringComparison.Ordinal) ||
-                 (s.StartsWith("gi", StringComparison.Ordinal) && s[2] != 'ê'))) return 2;
+                 (s.StartsWith("gi", StringComparison.Ordinal) && (s[2] != 'ê' || s.Length == 3)))) return 2;
             int i = 0;
             while (i < s.Length && !Vowel(s[i])) ++i;
             return i;
@@ -98,6 +98,11 @@ namespace XTyping
         {
             int first = Head(s), end = first;
             if (first == s.Length) return -1;
+            // Loanwords written as one word (kilômét) take the tone on the last syllable.
+            int last = s.Length - 1;
+            while (last > first && !Vowel(s[last])) last--;
+            while (last > first && Vowel(s[last - 1])) last--;
+            if (last > first && !Vowel(s[last - 1]) && s.Take(last).Skip(first).Any(Vowel)) first = end = last;
             while (end < s.Length && Vowel(s[end])) ++end;
             string core = s.Substring(first, end - first);
             if (core.Length == 1) return first;
@@ -116,6 +121,9 @@ namespace XTyping
             if (i < 0) return false;
             char v = Low(b[i]);
             if ((v == 'i' || v == 'y' || v == 'u') && i > 0 && "oơư".Contains(Low(b[i - 1])))
+                v = Low(b[--i]);
+            // cuuw, guiw: the horn belongs to the first vowel. After qu there is none to put it on.
+            else if ((v == 'u' || v == 'i') && i > 0 && Low(b[i - 1]) == 'u' && !(i == 2 && Low(b[0]) == 'q'))
                 v = Low(b[--i]);
             if (v == 'a' && i > 0 && Low(b[i - 1]) == 'u' && !(i == 2 && Low(b[0]) == 'q'))
             {

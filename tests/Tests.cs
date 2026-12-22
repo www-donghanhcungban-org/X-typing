@@ -18,6 +18,8 @@ namespace XTyping
         }
 
         static readonly string Samples = @"
+            cuuws=cứu cuusw=cứu huuwx=hữu guiwr=gửi nguirw=ngửi muuw=mưu uuw=ưu cuuwf=cừu luuwj=lựu tuuwr=tửu uiw=ưi
+            var=vả vaats=vất trans=trán quest=quét hasn=hán mono=môn ups=úp VAR=VAR UPS=UPS giee=giê loengr=loẻng oecs=oéc
             two=two Two=Two TWO=TWO tooi=tôi toio=tôi Tooi=Tôi TOOI=TÔI
             chaof=chào oof=ồ xin=xin banj=bạn nguwowif=người nguowif=người nguoifw=người
             tieengs=tiếng tieesng=tiếng tiseeng=tiếng tienges=tiếng vieetj=việt Vieetj=Việt
@@ -60,7 +62,7 @@ namespace XTyping
                 foreach (char c in raw)
                 {
                     Edit erase = session.Backspace();
-                    if (erase != null) typed = Apply(typed, erase);
+                    if (typed.Length > 0) typed = Apply(typed, erase ?? new Edit { Remove = 1, Insert = "" });
                 }
                 Eq(typed, "", "erase " + raw);
             }
@@ -86,7 +88,8 @@ namespace XTyping
             string erased = "";
             foreach (char c in "ass") erased = Apply(erased, es.Letter(c, Alphabet.Unicode));
             Eq(erased, "as", "cancelled tone");
-            Eq(erased = Apply(erased, es.Backspace()), "a", "erase keeps the mark cancelled");
+            Eq(es.Backspace(), null, "one letter is left to the application");
+            Eq(Apply("a", es.Letter('n', Alphabet.Unicode)), "an", "erase keeps the mark cancelled");
             foreach (string word in "fuy zan".Split(' ')) Eq(b.Correct(word), null, "keep " + word);
             Marks(b);
             Eq(b.Repair("xoong boong cos"), "xoong boong có", "repair keeps syllables");
@@ -97,6 +100,13 @@ namespace XTyping
             Eq(text, "tôi ", "commit");
             Eq(text = Apply(text, cs.Backspace()), "tôii", "undo correction");
             Eq(cs.Backspace(), null, "undo only once");
+            // Backspace takes the last letter on screen, with its marks.
+            foreach (string[] c in new[] {
+                new[] { "tieengs\b", "tiến" }, new[] { "tieengs\b\b\bem", "tiem" }, new[] { "hoaf\b", "hò" }, new[] { "as\bo", "o" },
+                new[] { "nguwowif\b", "ngườ" }, new[] { "nguwowif\bis", "ngưới" }, new[] { "dduwowngf\b\bcj", "được" },
+                new[] { "google\b\ble ", "google " }, new[] { "boxes\b\b\bys ", "boys " }, new[] { "provisioning\b\b\b", "provision" },
+                new[] { "resets\b\b", "rese" }, new[] { "schoox\bool ", "school " } })
+                Eq(Type(new Session(b), "", c[0]), c[1], "erase " + c[0].Replace("\b", "<"));
             foreach (char c in "tooi") cs.Letter(c, Alphabet.Unicode);
             Eq(cs.Commit(' '), null, "nothing to correct");
             var vni = new Session(b);
@@ -136,7 +146,7 @@ namespace XTyping
                 Eq(Type(new Session(b), "", pair.Split('=')[0] + " "), pair.Split('=')[1] + " ", "cancelled " + pair);
             // Vietnamese that is not a plain syllable is not English either.
             foreach (string pair in ("rooti=rôti aloo=alô bets=bét baloo=balô ootoo=ôtô kroong=krông HDDQT=HĐQT QDD=QĐ hdd=hđ hddd=hdd aa=â aw=ă bieet=biêt " +
-                "dduowc=đươc leeen=lên hocjj=học thuwwowng=thương chaoff=chào tieengss=tiếng dduowfg=đườg zaajy=zậy kuwng=kưng").Split(' '))
+                "dduowc=đươc leeen=lên hocjj=học thuwwowng=thương chaoff=chào tieengss=tiếng dduowfg=đườg zaajy=zậy kuwng=kưng kiloomets=kilômét Gieesu=Giêsu Rooma=Rôma howng=hơng ahf=àh uwhf=ừh dzoo=dzô eengx=ễng").Split(' '))
                 Eq(Type(new Session(b), "", pair.Split('=')[0] + " "), pair.Split('=')[1] + " ", "Vietnamese " + pair);
             foreach (string word in "píc thíng lơng kíng bêc cong".Normalize().Split(' '))
                 Eq(Telex.Valid(word), word == "cong", "rhyme " + word);
@@ -148,6 +158,13 @@ namespace XTyping
                 Edit settled = session.Settle();
                 Eq(settled == null ? screen : Apply(screen, settled), pair.Split('=')[1], "settle " + pair);
                 Eq(session.Settle(), null, "settle once");
+            }
+            foreach (string pair in "hasn=hasn here=here let=let cuar=của doesn=doesn".Split(' '))
+            {
+                var session = new Session(b);
+                string screen = Type(session, "", pair.Split('=')[0]);
+                Edit settled = session.Settle('\'');
+                Eq(settled == null ? screen : Apply(screen, settled), pair.Split('=')[1], "before an apostrophe " + pair);
             }
             Eq(Type(new Session(b), "", "kool."), "kool.", "restore before a full stop");
             Eq(Type(new Session(b), "", "tooii."), "tôii.", "no guess before a full stop");
@@ -164,7 +181,7 @@ namespace XTyping
             {
                 Edit edit;
                 if (c == '\b') edit = session.Backspace() ?? new Edit { Remove = 1, Insert = "" };
-                else if (Bilingual.IsLatin(c)) edit = session.Letter(c, Alphabet.Unicode);
+                else if (Bilingual.IsLatin(c)) edit = session.Letter(c, Alphabet.Unicode) ?? new Edit { Insert = c.ToString() };
                 else edit = session.Commit(c) ?? new Edit { Remove = 0, Insert = c.ToString() };
                 screen = Apply(screen, edit);
             }
@@ -178,7 +195,7 @@ namespace XTyping
             Eq(string.Join(" ", foreign),"","listed Vietnamese words");
             Eq(Bilingual.Foreign.Count > 20000 && Bilingual.Shared.Count > 200,true,"English list is embedded");
             English(b);
-            foreach (string pair in "how=hơ there=thể these=thế here=hể box=bõ lose=lóe".Split(' '))
+            foreach (string pair in "how=hơ there=thể these=thế heer=hể box=bõ loes=lóe".Split(' '))
                 Eq(b.Choose(pair.Split('=')[0]), pair.Split('=')[1], "kept Telex " + pair);
             // Foreign words survive typing, and F9 still offers the Vietnamese reading.
             foreach (string word in ("reset Reset RESET test user windows software password case class " +
@@ -192,6 +209,15 @@ namespace XTyping
                 string[] split = pair.Split('=');
                 Eq(b.Choose(split[0]), split[1], "still Vietnamese " + split[0]);
             }
+            // A word of both languages follows the words around it.
+            foreach (string pair in ("Internet of Things|the list of these cars|we have been there and this is how you see it|Pro Max|New York is|" +
+                "I think that there are|where did you get this").Split('|'))
+                Eq(Type(new Session(b), "", pair + " "), pair + " ", "English sentence " + pair);
+            foreach (string[] c in new[] {
+                new[] { "Google cos ", "Google có " }, new[] { "The Coffee House cos ", "The Coffee House có " },
+                new[] { "Windows Cos Bản ".Replace("ả", "a"), "Windows Có Ban " }, new[] { "file cuar tooi laf this nghieemj ", "file của tôi là thí nghiệm " },
+                new[] { "Google coos ", "Google cố " }, new[] { "The Economist moo ", "The Economist mô " }, new[] { "ddi xe bus ", "đi xe bus " }, new[] { "con bus ", "con bú " }, new[] { "5 kW MW ", "5 kW MW " }, new[] { "of the ", "ò the " }, new[] { "Facebook sex ddi ", "Facebook sẽ đi " }, new[] { "xin chaof of ", "xin chào ò " } })
+                Eq(Type(new Session(b), "", c[0]), c[1], "Vietnamese sentence " + c[0]);
             // Not in the list, not a syllable: the keys come back at the separator.
             foreach (string word in "for worldwide Jsonfix".Split(' '))
                 Eq(Type(new Session(b), "", word + " "), word + " ", "restore " + word);
@@ -239,6 +265,57 @@ namespace XTyping
             Eq(Type(moved, screen, "\bf"), "chaof", "nothing reopens after the caret moved");
         }
 
+        static void Capitals()
+        {
+            foreach (string yes in new[] { "", " ", "Xin chào. ", "Xin chào! ", "Sao? ", "Hả?! ", "năm 2026. ", "3. ", "“", "(", "Xong. “", "Xong.” ", "(Hết.) ",
+                "- ", "• ", "dòng\n", "dòng\n\n", "dòng\n- ", "dòng\v", "\uFFFFchào. ", "Xong.  ", "Xong.\u00A0" })
+                Eq(Sentence.Starts(yes), true, "starts a sentence [" + yes + "]");
+            foreach (string no in new[] { "Xin", "Xin ", "Xin chào.", "Chờ… ", "Chờ... ", "a, ", "a: ", "a; ", "v.v. ", "vd. ", "Mr. ", "e.g. ", "Q. ",
+                "gas.vn ", "Anh nói: “", "“Đi!” ", "một - ", "\uFFFF", "\uFFFF ", "\uFFFF. ", "1.5 ", "don'" })
+                Eq(Sentence.Starts(no), false, "does not start a sentence [" + no + "]");
+            Eq(Page("xin chaof. tooi ddi hocj! vaang? uwf"), "Xin chào. Tôi đi học! Vâng? Ừ", "capitals");
+            Eq(Page("xin chaof\ntooi teen lan"), "Xin chào\nTôi tên lan", "a new line");
+            Eq(Page("ddaay laf iphone. www.gas.vn an@gas.vn"), "Đây là iphone. www.gas.vn an@gas.vn", "addresses");
+            Eq(Page("an@gas.vn"), "an@gas.vn", "an address on its own");
+            Eq(Page("https://gas.vn"), "https://gas.vn", "a link on its own");
+            Eq(Page("ddi\b\bddi laf"), "đi là", "erasing the capital refuses it");
+            Eq(Page("Chaof. chaof \b\b\b\b\bem"), "Chào. Em", "a sentence typed again");
+            Eq(Page("TOOI. DDI"), "TÔI. ĐI", "already capitals");
+            Eq(Page("gias 1.5 trieeuj. xong"), "Giá 1.5 triệu. Xong", "a decimal point");
+            Eq(Page("xong. iOS vaf iPhone. eSIM"), "Xong. iOS và iPhone. eSIM", "names that start small");
+            Eq(Page("ddawng ), roof"), "Đăng ), rồ", "brackets");
+        }
+        // Types into a sentence tracker and a session the way the editor does.
+        static string Page(string keys)
+        {
+            var session = new Session(new Bilingual());
+            var sentence = new Sentence();
+            sentence.Seed("");
+            string screen = "";
+            foreach (char typed in keys)
+            {
+                char c = typed;
+                bool active = session.Active;
+                Edit edit = null;
+                if (c == '\b') { edit = session.Backspace() ?? new Edit { Remove = 1, Insert = "" }; sentence.Erase(active, session.Active); }
+                else if (Bilingual.IsLatin(c))
+                {
+                    if (sentence.Letter(c, !active) && !session.Literally) c = char.ToUpperInvariant(c);
+                    if (sentence.Raised && session.Camel(typed)) session.Lower();
+                    edit = session.Letter(c, Alphabet.Unicode);
+                }
+                else
+                {
+                    if (sentence.Raised && (c == '@' || ((c == ':' || c == '.') && session.IsAddress))) session.Lower();
+                    sentence.Other(c);
+                    if (char.IsDigit(c) || c == '@' || c == '_') { edit = session.Literal(); edit.Insert += c; }
+                    else if (" ,.;:!?".IndexOf(c) >= 0) edit = session.Commit(c);
+                    else { edit = session.Settle(c); if (edit != null) edit.Insert += c; }
+                }
+                screen = Apply(screen, edit ?? new Edit { Insert = c.ToString() });
+            }
+            return screen;
+        }
         static void Encodings()
         {
             const string native = "Tiếng Việt đường";
@@ -289,6 +366,7 @@ namespace XTyping
                 c == ';' ? 186 : c == ':' ? 0x1BA : c == '!' ? 0x131 : c == '?' ? 0x1BF : c == '@' ? 0x132 : c == '_' ? 0x1BD : -1);
             short Uk(char c) => c == '@' ? (short)0x1C0 : Us(c);
             Eq(WindowsInput.Typed(32,false,Us),' ',"space");
+            Eq(WindowsInput.Typed(32,true,Us),' ',"space with Shift held");
             Eq(WindowsInput.Typed(188,true,Us),'\0',"less-than");
             Eq(WindowsInput.Typed(49,false,Us),'1',"digit one");
             Eq(WindowsInput.Typed(0x61,false,Us),'1',"numeric keypad");
@@ -462,6 +540,8 @@ namespace XTyping
         {
             Console.OutputEncoding = Encoding.UTF8;
             if (args.Length == 3 && args[0] == "Soak") { WindowsInput.Soak(int.Parse(args[1]),int.Parse(args[2])); return 0; }
+            if (args.Length == 2 && args[0] == "Text") { Text(args[1]); return 0; }
+            if (args.Length == 3 && args[0] == "Exhaustive") { Exhaustive(args[1],args[2]); return 0; }
             if (args.Length == 3 && args[0] == "Lexicon") { Lexicon(args[1],args[2]); return 0; }
             if (args.Length > 1 && args[0] == "Corpus") { Corpus(args[1],args.Length > 2 ? args[2] : null); return 0; }
             Eq(MainWindow.ShouldHide(CloseReason.WindowsShutDown,true,false),false,"allow Windows shutdown");
@@ -481,6 +561,7 @@ namespace XTyping
             FieldRules();
             Engine();
             Encodings();
+            Capitals();
             Suggestions();
             Compatibility();
             UpdateTests.Run((value,label) => Eq(value,true,label));

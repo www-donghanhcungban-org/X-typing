@@ -125,13 +125,15 @@ namespace XTyping
         public string Correct(string raw)
         {
             if (!AutoCorrect || raw.Length < 2 || raw.Length > 24 || !Ascii.IsMatch(raw) ||
-                custom.ContainsKey(raw) || Foreign.Contains(raw)) return null;
+                custom.ContainsKey(raw) || IsForeign(raw)) return null;
             string low = raw.ToLowerInvariant();
             string composed = Telex.Compose(low, Modern);
             // Untouched by Telex (many, calo), the letters ă and â, or abbreviations such as HĐ.
             if (composed == low || composed.Length == 1 || !composed.Any(c => Telex.IsVowel(c))) return null;
             if (Telex.Valid(composed) || Rank.ContainsKey(composed)) return null;
             if (Loans.Contains(composed)) return null;
+            // hơng, for hông and không, is spelled that way on purpose.
+            if (Untone(composed).EndsWith("ơng", StringComparison.Ordinal)) return null;
             // tesst and forr: the mark was cancelled to get the word now on screen.
             // In boss or lesson the doubled letter belongs to the word.
             bool cancelled = Escaped(low) && IsAscii(composed);
@@ -145,7 +147,7 @@ namespace XTyping
         // Vietnamese spellings that are not single syllables: loanwords written as one
         // word, and names of places and peoples.
         static readonly HashSet<string> Loans = Telex.Words(@"
-            balô ôtô ôtômat môtô kilô kilôgam kilômét kilômet kilôoát lôgic lôgô lôcôt môtip môbilet
+            rôma phanxicô bàlamôn nơtron prôton êlectron xyclôtrôn giêsu balô ôtô ôtômat môtô kilô kilôgam kilômét kilômet kilôoát lôgic lôgô lôcôt môtip môbilet
             micrô viđêô catalô garô carô cafê càfê lavabô gôrila rônêô đôla sôcôla sơmi bêtông prôtêin
             côngtenơ pêđan ghiđông vắcxin vácxin ôxy ôxi hiđrô hyđrô nitơ xôviết xôviêt xichlô ximăng
             xăngđan nôen nêông catôt anôt cactông rôcket rơmooc sôpphơ suplơ tuôcbin tuôcnăng vettông
@@ -158,7 +160,7 @@ namespace XTyping
             rơnghen sâmbanh sôvanh tigôn tipô tulơkhơ tôtem tăngbo tănggô tăngten vagông vinilông vôlăng
             xabôchê xalông xenlô xinê xiphông xơcua êcu êga êke êta êtô ôboa ôkê ôliu ôtôca ôvăng ăcquy ăngten
             krông plông kông hrê xtiêng mơnông xơđăng brâu rơmăm bhnôong gliêng plây plei êđê bahnar
-            đrăng drăng đrê đăkglei cưmgar mđrăk eakar lăk đăk đắk lắk búk pôcô sêsan sêrêpôk");
+            ễng đrăng drăng đrê đăkglei cưmgar mđrăk eakar lăk đăk đắk lắk búk pôcô sêsan sêrêpôk");
 
         static bool IsAscii(string word) => word.All(c => c < 128);
 
@@ -172,8 +174,11 @@ namespace XTyping
             // Only the tone is missing (biêt, đươc): it can still be added by going back.
             if ("cpth".IndexOf(composed[composed.Length - 1]) >= 0 && Untone(composed) == composed &&
                 "sj".Any(mark => Rank.ContainsKey(Telex.Accent(composed, mark, false)))) return true;
+            // àh, ừh, ạh, ồh in chat.
+            if (composed.Length == 2 && composed[1] == 'h' && Untone(composed) != composed) return true;
             string rest = low.Substring(1);
-            return (low[0] == 'z' && Telex.Valid(Telex.Compose("v" + rest, Modern))) ||
+            return (low.StartsWith("dz", StringComparison.Ordinal) && Telex.Valid(Telex.Compose("v" + low.Substring(2), Modern))) ||
+                (low[0] == 'z' && Telex.Valid(Telex.Compose("v" + rest, Modern))) ||
                 (low[0] == 'k' && Telex.Valid(Telex.Compose("c" + rest, Modern)));
         }
 

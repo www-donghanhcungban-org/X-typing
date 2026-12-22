@@ -278,10 +278,11 @@ namespace XTyping
                         TextBoxBase Lines() => new TextBox { Multiline = true, AcceptsReturn = true };
                         string caps = WindowsInput.CapsLock() ? "\f" : "";
                         foreach (string[] c in new[] {
-                            new[] { "Tieengs Vieetj tooii ","Tiếng Việt tôi " }, new[] { "kool\n","kool\n" },
-                            new[] { "tieengs\n","tiếng\n" }, new[] { "(kool)","(kool)" }, new[] { "kool/worldwide-","kool/worldwide-" },
-                            new[] { "good music, school!","good music, school!" }, new[] { "tooi2","tooi2" }, new[] { "an@gas.vn","an@gas.vn" },
-                            new[] { "chao \bf ","chào " }, new[] { "\ftieengs\f vieetj ","TIẾNG việt " } })
+                            new[] { "Tieengs Vieetj tooii ","Tiếng Việt tôi " }, new[] { "kool\n","Kool\n" },
+                            new[] { "tieengs\n","Tiếng\n" }, new[] { "(kool)","(Kool)" }, new[] { "kool/worldwide-","Kool/worldwide-" },
+                            new[] { "good music, school!","Good music, school!" }, new[] { "tooi2","Tooi2" }, new[] { "an@gas.vn","an@gas.vn" },
+                            new[] { "chao \bf ","Chào " }, new[] { "chaof em. tooi ddi\nanh owr laij! uwf","Chào em. Tôi đi\nAnh ở lại! Ừ" },
+                            new[] { "tieengs\b\bm google\b\ble ","Tiếm google " }, new[] { "a\ba ","a " }, new[] { "cuuws guiwr veef vaats var. ","Cứu gửi về vất vả. " }, new[] { "\ftieengs\f vieetj ","TIẾNG việt " } })
                         {
                             await Check(Lines(),caps + c[0],c[1]);
                             if (c[0].IndexOf('@') < 0) await Check(new RichTextBox(),caps + c[0],c[1]);

@@ -411,9 +411,11 @@ namespace XTyping
             Heading(p,"Gõ tiếng Việt","Gõ “Tieengs Vieetj” để nhận “Tiếng Việt”. Từ sai được sửa, từ tiếng Anh được giữ khi bấm dấu cách.");
             code = Options(p,"Bảng mã gõ",34,116,200,Legacy.Names.Take(4).ToArray());
             face = Options(p,"Font trong ô soạn",250,116,260,fonts,Array.IndexOf(fonts,"Segoe UI"));
-            vietnamese = Check(p,"Tiếng Việt  (Ctrl+Space)",528,142,190);
+            vietnamese = Check(p,"Tiếng Việt  (Ctrl+Space)",528,138,190);
             vietnamese.Checked = engine.Vietnamese = ReadSetting("Vietnamese",true);
             vietnamese.CheckedChanged += VietnameseChanged;
+            var capitals = Check(p,"Viết hoa đầu câu",528,166,190);
+            capitals.Checked = ReadSetting("Capitals",true);
             Pad = Card(p,new Editor(engine),"Vùng soạn thảo",34,196,663,226);
             BindEditor(Pad);
             Pad.Font = Ui(16);
@@ -430,6 +432,7 @@ namespace XTyping
                 engine.AutoCorrect = correctBox.Checked;
                 if (correction != null) correction.Checked = engine.AutoCorrect;
                 engine.Modern = modern.Checked;
+                engine.Capitals = capitals.Checked;
                 windows.Target = (Alphabet)code.SelectedIndex;
                 windows.Reset();
                 string name = face.Text;
@@ -449,6 +452,8 @@ namespace XTyping
             face.SelectedIndexChanged += Changed;
             modern.CheckedChanged += Changed;
             modern.CheckedChanged += (s,e) => SaveSetting("Modern",modern.Checked);
+            capitals.CheckedChanged += Changed;
+            capitals.CheckedChanged += (s,e) => SaveSetting("Capitals",capitals.Checked);
             correctBox.CheckedChanged += Changed;
             correctBox.CheckedChanged += (s,e) => SaveSetting("AutoCorrect",correctBox.Checked);
             Changed(null,EventArgs.Empty);
