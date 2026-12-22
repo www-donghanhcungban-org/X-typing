@@ -1,19 +1,20 @@
 # X-Typing
 
-Bộ gõ Việt – Anh cho Windows 10/11 x64. Gõ ngoại tuyến, có ô soạn thảo, gợi ý dưới chuột, từ điển riêng và bộ chuyển mã. Chưa ký số.
+Bộ gõ tiếng Việt cho Windows 10/11 x64. Gõ ngoại tuyến, có ô soạn thảo, gợi ý dưới chuột, từ điển riêng và bộ chuyển mã. Chưa ký số.
 
 ## Bắt đầu
 
 1. Mở **X-Typing.exe** với quyền người dùng thường. Máy cần .NET Framework 4.8.
 2. Đặt bàn phím Windows thành **ENG (US)**. Tạm tắt UniKey, EVKey hoặc bộ gõ khác nếu đang chạy.
-3. Trong **Soạn thảo**, chọn **Tự động Việt / Anh**. Thử gõ `Tooi cos two files` để nhận **Tôi có two files**.
-4. X-Typing tự bật gõ toàn hệ thống khi mở. Thu nhỏ để giữ ứng dụng ở khay hệ thống. Nhấp phải biểu tượng X để tắt gõ, thoát hoặc chọn **Khởi động cùng Windows** một lần để tự chạy ở khay khi đăng nhập. Giữ tệp EXE tại vị trí đã chọn.
+3. X-Typing chỉ có **tiếng Việt (Telex)**, đang bật hoặc đang tắt. Gõ `Tieengs Vieetj` để nhận **Tiếng Việt**. Nhấn **Ctrl+Space**, dùng menu khay hoặc ô **Tiếng Việt** để tắt và bật lại. Khi tắt, mọi phím đi thẳng đến ứng dụng. Trạng thái được lưu cho lần mở sau.
+4. X-Typing tự bật gõ toàn hệ thống khi mở. Bấm **X** hoặc **Alt+F4** để ẩn cửa sổ. Bộ gõ và Ctrl+Space vẫn hoạt động nếu đang bật gõ toàn hệ thống. Nhấp đúp biểu tượng V (– khi tắt tiếng Việt) (X khi tắt gõ ngoài) ở khay hệ thống để mở lại.
+5. Nhấp phải biểu tượng khay và chọn **Thoát hoàn toàn** để tắt ứng dụng. Bỏ chọn **Chạy nền khi đóng cửa sổ** nếu muốn nút X tắt hẳn ứng dụng. Tùy chọn được lưu cho lần mở sau. Chọn **Khởi động cùng Windows** để tự chạy ở khay khi đăng nhập. Windows dùng tham số `--tray` để bật bộ gõ ngay trong nền mà không hiện cửa sổ. Giữ tệp EXE tại vị trí đã chọn.
 
 ### Cập nhật OTA từ bản 1.2.0
 
 Bản 1.1.0 trở về trước cần thay EXE thủ công một lần. Đặt ứng dụng trong thư mục cá nhân có quyền ghi. Khi mở và mỗi 12 giờ, X-Typing kiểm tra bản ổn định trên GitHub Releases, tải bản mới hơn và thay EXE. Bản đang chạy tiếp tục gõ cho đến khi bạn thoát. Mở lại để dùng phiên bản mới.
 
-- Nhấp phải biểu tượng X để bỏ chọn **Tự động cập nhật** hoặc chọn **Kiểm tra cập nhật…** để kiểm tra và cài ngay nếu có bản mới. Khi mất mạng, bộ gõ vẫn hoạt động. Không chạy cập nhật với quyền quản trị.
+- Nhấp phải biểu tượng V (X khi tắt gõ ngoài) để bỏ chọn **Tự động cập nhật** hoặc chọn **Kiểm tra cập nhật…** để kiểm tra và cài ngay nếu có bản mới. Khi mất mạng, bộ gõ vẫn hoạt động. Không chạy cập nhật với quyền quản trị.
 - OTA gửi yêu cầu HTTPS tới GitHub kèm phiên bản ứng dụng, không gửi nội dung gõ hay từ điển. Bản tải được kiểm tra theo URL, kích thước, SHA-256 do GitHub cung cấp, tên và phiên bản .NET. Cơ chế này dựa vào quyền phát hành của kho GitHub. EXE chưa có chữ ký số độc lập.
 - Để khôi phục, thoát ứng dụng, đổi tên EXE mới rồi đổi tên `X-Typing.exe.ota.bak` về `X-Typing.exe`. Nếu cần giữ bản cũ, tắt cập nhật trước khi khôi phục hoặc tạo tệp trống `%LOCALAPPDATA%\X-Typing\ota.disabled`.
 
@@ -29,27 +30,34 @@ Thoát bản cũ từ khay hệ thống trước khi mở bản mới. Chọn Un
 
 | Phím / thao tác | Kết quả |
 | --- | --- |
-| `two`, `Two`, `TWO` | Giữ tiếng Anh và kiểu viết hoa |
+| Từ gõ sai rồi dấu cách: `tooii`, `dduocwcj`, `khoonggg` | tôi, được, không |
+| Backspace ngay sau khi từ được tự sửa | Trả lại chữ đã gõ, bỏ dấu cách |
 | `tieengs`, `tieesng`, `tienges` | tiếng |
 | `dduwowngf`, `dduowngf`, `duongwwfd` | đường |
 | `nguyeenx`, `luyeenj` | nguyễn, luyện |
 | `aa aw ee oo ow uw dd` | â ă ê ô ơ ư đ |
 | `s f r x j`, `z` | Sắc, huyền, hỏi, ngã, nặng, bỏ thanh |
+| Ctrl+Space | Tắt / bật tiếng Việt |
+| Gõ lặp phím dấu: `ass`, `aaa`, `eee`, `ddd`, `ww` | as, aa, ee, dd, w |
 | F9 khi đang gõ một từ | Đổi giữa phím gốc và cách hiểu Telex |
 | Backspace | Lùi một phím trong từ đang ghép |
-| Dán `tưo` rồi bấm **Sửa đoạn đã dán** | two |
+| Dán `tooi cos` rồi bấm **Sửa đoạn đã dán** | tôi có |
 
-**Rê chuột để gợi ý** được bật sẵn trong ô soạn. Dừng khoảng 0,4 giây trên từ, di chuột xuống cột Tiếng Việt hoặc English rồi bấm chọn. Chỉ lần xuất hiện dưới chuột được thay. Ctrl+Z hoàn tác trong ô soạn. Di chuột ra ngoài để đóng. Khi có vùng văn bản đang chọn, bỏ chọn trước.
+### Tự sửa từ sai
+
+Bật sẵn; tắt bằng ô **Tự sửa từ sai** hoặc menu khay. Khi gõ xong từ (dấu cách, `, ; : ! ?`), nếu từ không thể là một âm tiết tiếng Việt, X-Typing thử bỏ chữ thừa, đảo hai phím hoặc đổi sang phím bên cạnh và chọn âm tiết thông dụng gần nhất. Không sửa trong Terminal, từ dưới 3 phím, từ viết hoa giữa chừng, từ trong từ điển riêng hoặc khi cố ý gõ lặp phím dấu. Âm tiết đúng cấu trúc nhưng vô nghĩa hoặc sai chính tả (ví dụ `cảm ơm`) không được phát hiện. Từ mượn viết liền như `brao` có thể bị sửa; nhấn Backspace để lấy lại.
+
+**Rê chuột để gợi ý** được bật sẵn trong ô soạn. Dừng khoảng 0,4 giây trên từ, di chuột xuống danh sách gợi ý rồi bấm chọn. Chỉ lần xuất hiện dưới chuột được thay. Ctrl+Z hoàn tác trong ô soạn. Di chuột ra ngoài để đóng. Khi có vùng văn bản đang chọn, bỏ chọn trước.
 
 Muốn dùng bên ngoài, giữ gõ toàn hệ thống và chọn **Cả ứng dụng khác**. Ứng dụng đích phải có tiêu điểm, hỗ trợ Windows UI Automation và cho phép chọn từ. Nếu không xác minh được chính xác vị trí, nội dung hoặc quyền sửa, X-Typing bỏ qua. Một số trình duyệt, vùng vẽ CAD, terminal hoặc cửa sổ chạy quyền cao có thể không hỗ trợ. Dùng ô soạn và sao chép khi cần.
 
 ## Từ có nhiều cách hiểu
 
-Bộ gõ xét phím gốc, quy tắc âm tiết và danh sách từ dễ nhầm. Đây là cách đoán theo từ, có thể sai với tên riêng, từ hiếm hoặc từ hợp lệ ở cả hai ngôn ngữ. Gợi ý gồm các từ gần giống và biến thể dấu, không phải từ điển đầy đủ. Khi chưa có ứng viên phù hợp, cột tương ứng hiển thị dấu gạch ngang.
+Bộ gõ xét phím gốc và quy tắc âm tiết. Đây là cách đoán theo từ, có thể sai với tên riêng, từ hiếm hoặc từ hợp lệ ở cả hai ngôn ngữ. Gợi ý gồm các từ tiếng Việt gần giống và biến thể dấu, không phải từ điển đầy đủ.
 
 - **Từ điển riêng** nhận một từ mỗi dòng để giữ nguyên, hoặc quy tắc như `as=á`. Nút Lưu ghi vào `%LOCALAPPDATA%\X-Typing\words.txt`.
-- Cũng trong **Từ điển riêng**, có thể bật gợi ý bổ sung từ dịch vụ chính tả của Windows. Mặc định tắt. Nếu bật, chỉ từ dưới chuột được chuyển cho nhà cung cấp chính tả đã cài. Kết quả phụ thuộc gói ngôn ngữ Việt và Anh trên máy. Danh sách tích hợp vẫn dùng được khi dịch vụ thiếu hoặc trả lời chậm.
-- **Ưu tiên Telex** ghép cả chuỗi chưa đúng chính tả. **Giữ nguyên phím** dùng khi nhập mã, địa chỉ, mật khẩu và các chuỗi cần giữ chính xác.
+- Cũng trong **Từ điển riêng**, có thể bật gợi ý bổ sung từ dịch vụ chính tả của Windows. Mặc định tắt. Nếu bật, chỉ từ dưới chuột được chuyển cho nhà cung cấp chính tả đã cài. Kết quả phụ thuộc gói ngôn ngữ Việt trên máy. Danh sách tích hợp vẫn dùng được khi dịch vụ thiếu hoặc trả lời chậm.
+- Gõ `xooong` → xoong, `khuawngs` → khuắng.
 - **Sửa đoạn đã dán** áp dụng cho vùng chọn hoặc cả ô nếu chưa chọn. Công cụ giữ các URL, email và tên có chữ số thông dụng. Với tài liệu kỹ thuật, nên chọn đoạn cần sửa trước.
 
 ## Font và bảng mã
@@ -79,3 +87,7 @@ pwsh -File ./build.ps1 -Task Run
 ```
 
 Lệnh đầu kiểm tra mã, biên dịch `dist/X-Typing.exe`, chạy kiểm thử lõi và WinForms. Các tác vụ riêng gồm Lint, Check, Test, UI và Build. Bộ kiểm thử không bật móc gõ trên desktop. Xem [thiết kế và kiểm thử](docs/ENGINE.md) để thử với ứng dụng ngoài.
+
+### Kiểm định trên Windows
+
+Chạy `python3 build.py All` để kiểm tra nguồn, biên dịch và chạy bộ kiểm thử gồm WinForms. Cần Windows x64, .NET Framework 4.8, .NET SDK 8 trở lên và Python 3.13 trở lên. Lệnh `./release-check.ps1` dùng Bash của Git for Windows để kiểm định trên Windows kể cả khi máy có WSL. Lệnh trả lại mã thoát của cổng phát hành và phục hồi PATH sau khi chạy.

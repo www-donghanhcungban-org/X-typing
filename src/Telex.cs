@@ -21,7 +21,7 @@ namespace XTyping
             "a ai ao au ay âu ây e eo ê êu i ia iu o oa oai oao oay oe oeo oi ô ôi ơ ơi " +
             "u ua uây uê ui uôi uơ uy uya uyu ư ưa ưi ưu ươi ươu y yêu iêu uêu");
         static readonly HashSet<string> Closed = Words(
-            "a ă â e ê i iê o oa oă oe oo ô ơ u uâ uê uô uy uyê ư ươ yê");
+            "a ă â e ê i iê o oa oă oe oo ô ôô ơ u uă uâ uê uô uy uyê ư ươ yê");
         static readonly HashSet<string> Palatal = Words("a ê i oa uê uy");
         static readonly HashSet<string> Modern = Words("oa oe uy");
 
@@ -82,8 +82,10 @@ namespace XTyping
             if (head == "g" && "eêy".IndexOf(core[0]) >= 0) return false;
             if (head == "qu" && "uư".IndexOf(core[0]) >= 0) return false;
             if (tail == "") return Open.Contains(core);
-            if (!Closed.Contains(core) || !Tails.Contains(tail)) return false;
-            if ((tail == "ch" || tail == "nh") && !Palatal.Contains(core)) return false;
+            // After qu the rhyme can be a bare y: quýt, Quỳnh, quỵch.
+            bool quy = head == "qu" && core == "y" && (tail == "t" || tail == "nh" || tail == "ch");
+            if (!quy && (!Closed.Contains(core) || !Tails.Contains(tail))) return false;
+            if ((tail == "ch" || tail == "nh") && !quy && !Palatal.Contains(core)) return false;
             if ("cpt".IndexOf(tail[0]) >= 0 && tone != 1 && tone != 5) return false;
             return true;
         }
@@ -121,7 +123,7 @@ namespace XTyping
             {
                 // Both uow and uwow give ươ, including delayed w after final consonants.
                 if (v == 'ơ' && Low(b[i - 1]) == 'ư') return true;
-                b[i - 1] = Like('ư', b[i - 1]);
+                if (i + 1 < b.Length || v == 'ơ') b[i - 1] = Like('ư', b[i - 1]);
                 b[i] = Like('ơ', b[i]);
                 return true;
             }
@@ -129,6 +131,18 @@ namespace XTyping
             if (pos < 0) return false;
             b[i] = Like("ăơư"[pos], b[i]);
             return true;
+        }
+
+        static bool Unhorn(StringBuilder b)
+        {
+            bool changed = false;
+            for (int i = b.Length - 1; i >= 0; --i)
+            {
+                int at = "ăơư".IndexOf(Low(b[i]));
+                if (at >= 0) { b[i] = Like("aou"[at], b[i]); changed = true; }
+                else if (changed || Vowel(b[i])) break;
+            }
+            return changed;
         }
 
         static bool Circumflex(StringBuilder b, char c)
@@ -163,9 +177,13 @@ namespace XTyping
         {
             int tone = 0;
             var b = new StringBuilder();
+            char last = '\0';
+            bool lone = false; // the previous w had no vowel and became ư by itself
             foreach (char key in raw)
             {
                 char k = Low(key);
+                bool repeated = k == last;
+                last = k;
                 int t = ToneKeys.IndexOf(k) + 1;
                 if (t > 0 && LastVowel(b) >= 0)
                 {
@@ -174,6 +192,28 @@ namespace XTyping
                     continue;
                 }
                 if (k == 'z' && tone != 0) { tone = 0; continue; }
+                if (k == 'd' && repeated && b.Length == 1 && Low(b[0]) == 'đ')
+                {
+                    b[0] = Like('d', b[0]);
+                    b.Append(key);
+                    continue;
+                }
+                // ww cancels only while the horned vowel is still last; in duongww
+                // the second w stays harmless.
+                if (k == 'w' && repeated && b.Length > 0 && "ăơư".IndexOf(Low(b[b.Length - 1])) >= 0)
+                {
+                    if (lone) b.Length--;
+                    else Unhorn(b);
+                    b.Append(key);
+                    continue;
+                }
+                int circumflex = "ae".IndexOf(k);
+                if (circumflex >= 0 && repeated && b.Length > 0 && Low(b[b.Length - 1]) == "âê"[circumflex])
+                {
+                    b[b.Length - 1] = Like(k, b[b.Length - 1]);
+                    b.Append(key);
+                    continue;
+                }
                 if (k == 'd' && b.Length > 0 && Low(b[0]) == 'd')
                 {
                     b[0] = Like('đ', b[0]);
@@ -181,14 +221,39 @@ namespace XTyping
                 }
                 if (k == 'w')
                 {
-                    if (!Horn(b)) b.Append(Like('ư', key));
+                    lone = !Horn(b);
+                    if (lone) b.Append(Like('ư', key));
+                    continue;
+                }
+                // A third o escapes the circumflex in boóc, xoong, voọc.
+                if (k == 'o' && b.Length >= 2 && Low(b[b.Length - 1]) == 'o' && Low(b[b.Length - 2]) == 'o')
+                {
+                    b[b.Length - 2] = Like('ô', b[b.Length - 2]);
+                    b[b.Length - 1] = Like('ô', b[b.Length - 1]);
+                    continue;
+                }
+                if (k == 'o' && b.Length > 0 && Low(b[b.Length - 1]) == 'ô')
+                {
+                    b[b.Length - 1] = Like('o', b[b.Length - 1]);
+                    b.Append(key);
                     continue;
                 }
                 if (Circumflex(b, k)) continue;
                 b.Append(key);
             }
             string bare = b.ToString().ToLowerInvariant();
+            // Open uơ (huơ, thuở) contrasts with closed ươ (hương, thường).
             if (bare == "thươ" && tone == 3) b[2] = Like('u', b[2]);
+            int pair = bare.IndexOf("uơ", StringComparison.Ordinal);
+            if (pair >= 0 && pair + 2 < bare.Length && !(pair == 1 && bare[0] == 'q'))
+                b[pair] = Like('ư', b[pair]);
+            // Closed uă (khuắng) contrasts with open ưa (chưa).
+            if (bare.EndsWith("ưang", StringComparison.Ordinal) || bare.EndsWith("ưan", StringComparison.Ordinal))
+            {
+                int i = bare.LastIndexOf('ư');
+                b[i] = Like('u', b[i]);
+                b[i + 1] = Like('ă', b[i + 1]);
+            }
             if (tone > 0)
             {
                 int at = TonePosition(b.ToString().ToLowerInvariant(), modern);

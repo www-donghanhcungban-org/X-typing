@@ -1,0 +1,23 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><title>X-Typing field tests</title>
+<style>body{font:18px Segoe UI;margin:36px}input,textarea,div,button,select{display:block;margin:12px;padding:6px;border:1px solid #bbb}:focus{outline:3px solid teal}</style>
+<h1>X-Typing • Kiểm tra ô nhập</h1>
+<input aria-label="XT plain"><input type="search" aria-label="XT search"><textarea aria-label="XT multiline"></textarea>
+<div contenteditable="true" role="textbox" aria-label="XT editor"></div>
+<div contenteditable="true" aria-label="XT rich"></div>
+<input type="password" aria-label="XT password"><input readonly aria-label="XT locked">
+<select aria-label="XT list"><option>Chỉ chọn</option></select>
+<button aria-label="XT button">Nút thử</button>
+<script>
+const fields = [...document.querySelectorAll('[aria-label]')];
+for (const field of fields) {
+  field.addEventListener('input', () => {
+    if ((field.value ?? field.textContent) === 'tiếng việt')
+      field.setAttribute('aria-label', 'XT verified');
+  });
+}
+let i=0;
+const timer=setInterval(()=>{
+  if(i===fields.length){clearInterval(timer);window.close();return;}
+  fields[i++].focus();
+},1200);
+</script></html>

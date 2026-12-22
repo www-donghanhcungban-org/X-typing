@@ -9,7 +9,6 @@ namespace XTyping
     internal sealed class Choices
     {
         public readonly List<string> Vi = new List<string>();
-        public readonly List<string> En = new List<string>();
     }
     internal sealed partial class Bilingual
     {
@@ -103,26 +102,11 @@ namespace XTyping
                 if (!item.Equals(original, StringComparison.OrdinalIgnoreCase) && !target.Contains(item)) target.Add(item);
             }
             void Vi(string value) => Add(choices.Vi,value);
-            void En(string value) => Add(choices.En,value);
             string parsed = Ascii.IsMatch(low) ? Telex.Compose(low,Modern) : low;
             if (custom.TryGetValue(low, out string customWord)) Vi(customWord);
             if (Telex.Valid(parsed)) Vi(parsed);
-            if (Broken.TryGetValue(low, out string restored)) En(restored);
-            if (low == "two" || low == "tưo" || low == "too" || low == "to")
-            {
-                En("two"); En("too"); En("to");
-                Vi("tư"); Vi("từ"); Vi("tôi"); Vi("tự");
-            }
-            if (English.Contains(folded)) En(folded);
-            // Valid Vietnamese readings can also be mistyped English. Only
-            // surface these alternatives on request, never auto-replace them.
-            foreach (string key in English)
-                if (Telex.Compose(key,Modern).Equals(low,StringComparison.OrdinalIgnoreCase)) En(key);
             if (supplemental != null)
-            {
-                foreach (var suggestion in supplemental.En) En(suggestion);
                 foreach (var suggestion in supplemental.Vi) Vi(suggestion);
-            }
             string root = Telex.Valid(parsed) ? Fold(parsed) : folded;
             foreach (string item in Folded[root]) Vi(item);
             if (root != folded) foreach (string item in Folded[folded]) Vi(item);
@@ -138,8 +122,6 @@ namespace XTyping
             }
             if (choices.Vi.Count < 3)
                 foreach (string item in Common.Where(w => Near(root,Fold(w))).Take(6)) Vi(item);
-            foreach (string item in English.Where(w => Near(folded,w.ToLowerInvariant()))
-                .OrderByDescending(w => w[0] == folded[0]).ThenBy(w => w, StringComparer.OrdinalIgnoreCase)) En(item);
             return choices;
         }
     }

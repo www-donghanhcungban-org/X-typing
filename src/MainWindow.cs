@@ -8,7 +8,8 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("X-Typing")]
-[assembly:System.Reflection.AssemblyVersion("1.2.1.0")]
+[assembly:System.Reflection.AssemblyVersion("1.2.99.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("1.3.0-rc.1")]
 namespace XTyping
 {
     internal static class Program
@@ -20,8 +21,13 @@ namespace XTyping
             Application.SetCompatibleTextRenderingDefault(false);
             using (var mutex = new System.Threading.Mutex(true, @"Local\XTypingDesktop", out bool first))
             {
-                if (!first) { MessageBox.Show("X-Typing đã chạy. Mở từ khay hệ thống.", "X-Typing"); return; }
-                using (var window = new MainWindow()) Application.Run(window);
+                bool trayOnly = Environment.GetCommandLineArgs().Contains("--tray");
+                if (!first)
+                {
+                    if (!trayOnly) MessageBox.Show("X-Typing đã chạy. Mở từ khay hệ thống.", "X-Typing");
+                    return;
+                }
+                using (var window = new MainWindow(startHidden: trayOnly)) Application.Run(window);
             }
         }
     }
@@ -47,7 +53,7 @@ namespace XTyping
         Button power, updateButton;
         Action checkUpdates;
         Label status, notice;
-        ComboBox mode, code, face;
+        ComboBox code, face;
         internal Editor Pad { get; private set; }
         bool testing;
         [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
@@ -108,28 +114,48 @@ namespace XTyping
             p.Controls.Add(b);
             return b;
         }
-        static Icon Badge()
+        Icon viIcon, offIcon;
+        static Icon Badge(string symbol = "X")
         {
             using (var bmp = new Bitmap(48,48))
             using (var g = Graphics.FromImage(bmp))
             using (var f = Ui(25,true))
             {
                 g.Clear(Accent);
-                g.DrawString("X", f, Brushes.White, new RectangleF(0,-1,48,48),
+                g.DrawString(symbol, f, Brushes.White, new RectangleF(0,-1,48,48),
                     new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
                 IntPtr native = bmp.GetHicon();
                 try { return (Icon)Icon.FromHandle(native).Clone(); }
                 finally { DestroyIcon(native); }
             }
         }
-        public MainWindow(bool testing = false)
+        bool hideFirstShow;
+        internal event Action Started;
+
+        protected override void SetVisibleCore(bool value)
+        {
+            if (value && hideFirstShow)
+            {
+                // Application.Run requests a visible main form. Create only its
+                // handle for hotkeys and dispatch startup on the UI message loop.
+                hideFirstShow = false;
+                if (!IsHandleCreated) CreateHandle();
+                BeginInvoke(new Action(() => Started?.Invoke()));
+                return;
+            }
+            base.SetVisibleCore(value);
+        }
+
+        readonly string settingsKey;
+        public MainWindow(bool testing = false, bool startHidden = false, string testSettingsKey = null)
         {
             this.testing = testing;
+            settingsKey = testing ? testSettingsKey : @"Software\X-Typing";
             windows = new WindowsInput(engine);
             SuspendLayout();
             AutoScaleDimensions = new SizeF(96,96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            Text = "X-Typing  •  Việt & English";
+            Text = "X-Typing  •  Tiếng Việt";
             Icon = Badge();
             Font = Ui(10);
             ClientSize = new Size(940,620);
@@ -142,7 +168,7 @@ namespace XTyping
             side.SetBounds(0,0,208,620);
             Controls.Add(side);
             TextAt(side,"X-Typing",22,21,170,51,21,Color.White,true);
-            TextAt(side,"TELEX   /   VI  +  EN",25,70,175,21,9,Color.FromArgb(119,222,195),true);
+            TextAt(side,"TELEX   /   TIẾNG VIỆT",25,70,175,21,9,Color.FromArgb(119,222,195),true);
             string[] labels = {"Soạn thảo", "Chuyển mã", "Từ điển riêng"};
             for (int i = 0; i < 3; i++)
             {
@@ -161,19 +187,20 @@ namespace XTyping
             updateButton = ActionAt(side,"Cập nhật",18,513,172,() => { if (checkUpdates != null) checkUpdates(); });
             updateButton.Height = 36;
             TextAt(side,"Ctrl+Alt+F8  Gõ trực tiếp\nCtrl+Alt+F7  Gõ nhanh",21,290,181,65,9.5f,Color.White);
-            TextAt(side,"1.2.1  •    Gõ ngoại tuyến",21,557,169,32,9,Color.FromArgb(180,203,215));
+            TextAt(side,"1.3.0 RC1  •  Telex",21,557,169,32,9,Color.FromArgb(180,203,215));
             notice = TextAt(this,"",242,567,660,40,9.5f,Accent,true);
             BuildPad(pages[0]);
             BuildConversion(pages[1]);
             BuildDictionary(pages[2]);
             SetupHover(pages[0]);
             Navigate(0);
-            Shown += (sender,e) =>
+            hideFirstShow = startHidden;
+            Started += () =>
             {
                 if (!testing && !windows.Enabled) ToggleSystem();
-                if (!testing && Environment.GetCommandLineArgs().Contains("--tray")) Hide();
-                else Pad.Focus();
+                if (Visible) Pad.Focus();
             };
+            if (!startHidden) Shown += (sender,e) => Started?.Invoke();
             if (!testing) SetTray();
             ResumeLayout(true);
         }
@@ -199,6 +226,11 @@ namespace XTyping
         {
             var menu = new ContextMenuStrip();
             menu.Items.Add("Mở X-Typing", null, (s,e) => RestoreWindow());
+            var language = menu.Items.Add("", null, (s,e) => ToggleVietnamese());
+            menu.Opening += (s,e) => language.Text = (engine.Vietnamese ? "Tắt" : "Bật") + " tiếng Việt    Ctrl+Space";
+            correction = new ToolStripMenuItem("Tự sửa từ sai") { Checked = engine.AutoCorrect };
+            correction.Click += (s,e) => correctBox.Checked = !correctBox.Checked;
+            menu.Items.Add(correction);
             menu.Items.Add("Gõ nhanh Unicode", null, (s,e) => ShowQuickEntry());
             var toggle = menu.Items.Add("Bật gõ toàn hệ thống", null, (s,e) => ToggleSystem());
             menu.Opening += (s,e) => toggle.Text = windows.Enabled ? "Tắt gõ toàn hệ thống" : "Bật gõ toàn hệ thống";
@@ -224,16 +256,63 @@ namespace XTyping
                 }
                 catch (Exception ex) { MessageBox.Show(ex.Message,"X-Typing"); }
             };
+            string folder = Path.GetDirectoryName(RulesPath);
+            string disabled = Path.Combine(folder,"background.disabled");
+            RunInBackground = !File.Exists(disabled);
+            var background = new ToolStripMenuItem("Chạy nền khi đóng cửa sổ") { Checked = RunInBackground };
+            background.Click += (s,e) =>
+            {
+                try
+                {
+                    if (RunInBackground)
+                    {
+                        Directory.CreateDirectory(folder);
+                        File.WriteAllText(disabled,"");
+                    }
+                    else File.Delete(disabled);
+                    background.Checked = RunInBackground = !RunInBackground;
+                }
+                catch (Exception ex) { MessageBox.Show(ex.Message,"X-Typing"); }
+            };
+            menu.Items.Add(background);
             menu.Items.Add(login);
             AddUpdates(menu);
-            menu.Items.Add("Thoát", null, (s,e) => Close());
-            tray = new NotifyIcon { Icon = Icon, Text = "X-Typing", ContextMenuStrip = menu, Visible = true };
+            menu.Items.Add("Thoát hoàn toàn", null, (s,e) => ExitCompletely());
+            viIcon = Badge("V");
+            offIcon = Badge("–");
+            tray = new NotifyIcon { Icon = engine.Vietnamese ? viIcon : offIcon, Text = "X-Typing", ContextMenuStrip = menu, Visible = true };
             tray.DoubleClick += (s,e) => RestoreWindow();
             Resize += (s,e) => { if (WindowState == FormWindowState.Minimized) Hide(); };
             clock.Tick += (s,e) => status.Text = windows.Status;
             clock.Start();
         }
-        void RestoreWindow() { Show(); WindowState = FormWindowState.Normal; Activate(); }
+        internal bool RunInBackground { get; set; } = true;
+        bool exiting, backgroundHintShown;
+        internal static bool ShouldHide(CloseReason reason, bool enabled, bool exitRequested) =>
+            reason == CloseReason.UserClosing && enabled && !exitRequested;
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (e.Cancel || !ShouldHide(e.CloseReason,RunInBackground,exiting)) return;
+            e.Cancel = true;
+            Dismiss();
+            Hide();
+            if (!backgroundHintShown)
+            {
+                backgroundHintShown = true;
+                tray?.ShowBalloonTip(3500,"X-Typing đang chạy nền",
+                    "Nhấp đúp biểu tượng ở khay để mở lại. Nhấp phải và chọn Thoát hoàn toàn để tắt.",
+                    ToolTipIcon.Info);
+            }
+        }
+        internal void ExitCompletely()
+        {
+            exiting = true;
+            Close();
+            exiting = false;
+        }
+        internal void RestoreWindow() { Show(); WindowState = FormWindowState.Normal; Activate(); }
         void ToggleSystem()
         {
             try
@@ -241,14 +320,13 @@ namespace XTyping
                 if (windows.Enabled) { UnbindKeys(); windows.Dispose(); }
                 else
                 {
-                    if (engine.Mode == Mode.Literal) mode.SelectedIndex = 0;
                     windows.Start();
                 }
                 power.Text = windows.Enabled ? "Tắt toàn hệ thống" : "Bật toàn hệ thống";
                 power.BackColor = windows.Enabled ? Mint : Accent;
                 power.ForeColor = windows.Enabled ? Ink : Color.White;
                 status.Text = windows.Status;
-                if (tray != null) tray.Text = windows.Enabled ? "X-Typing • Đang bật" : "X-Typing • Đã tắt";
+                UpdateTray();
                 notice.Text = windows.Enabled ? "Tự động gõ cả Terminal. Tắt bộ gõ trước khi nhập mật khẩu trong Terminal." : "Đã tắt gõ ngoài ứng dụng.";
                 if (windows.Enabled) BindKeys();
             }
@@ -263,7 +341,7 @@ namespace XTyping
                 quick?.Close();
                 clock.Dispose();
                 windows.Dispose();
-                if (tray != null) { tray.Visible = false; tray.ContextMenuStrip.Dispose(); tray.Dispose(); }
+                if (tray != null) { tray.Visible = false; tray.ContextMenuStrip.Dispose(); tray.Dispose(); viIcon.Dispose(); offIcon.Dispose(); }
             }
             base.Dispose(disposing);
         }
@@ -280,24 +358,74 @@ namespace XTyping
             }
             catch (ArgumentException) { notice.Text = "Font này không hỗ trợ kiểu chữ thường."; }
         }
+        ToolStripMenuItem correction;
+        CheckBox correctBox;
+        void UpdateTray()
+        {
+            string name = engine.Vietnamese ? "Tiếng Việt" : "Tiếng Việt đang tắt";
+            if (quick != null) quick.Text = "X-Typing • Gõ nhanh • " + name;
+            if (tray == null) return;
+            tray.Icon = !windows.Enabled ? Icon : engine.Vietnamese ? viIcon : offIcon;
+            tray.Text = "X-Typing • " + name + (windows.Enabled ? " • Ctrl+Space" : " • Tắt gõ ngoài");
+        }
+        CheckBox vietnamese;
+        internal void ToggleVietnamese() => vietnamese.Checked = !vietnamese.Checked;
+        bool ReadVietnamese()
+        {
+            if (settingsKey == null) return true;
+            try
+            {
+                using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(settingsKey))
+                    return !"0".Equals(key?.GetValue("Vietnamese"));
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
+            {
+                return true;
+            }
+        }
+        void VietnameseChanged(object sender, EventArgs args)
+        {
+            Pad.Forget();
+            quickEditor?.Forget();
+            windows.Reset();
+            engine.Vietnamese = vietnamese.Checked;
+            UpdateTray();
+            if (settingsKey == null) return;
+            try
+            {
+                using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(settingsKey))
+                    key.SetValue("Vietnamese",engine.Vietnamese ? "1" : "0");
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
+            {
+                notice.Text = "Đã đổi chế độ nhưng không thể lưu cho lần mở sau.";
+                tray?.ShowBalloonTip(3000,"X-Typing",notice.Text,ToolTipIcon.Warning);
+            }
+        }
         void BuildPad(Panel p)
         {
-            Heading(p,"Gõ Việt và Anh","Gõ thử  “Tooi cos two files”  để nhận  “Tôi có two files”.");
-            mode = Options(p,"Chế độ",34,116,212,new[]{"Tự động Việt / Anh","Ưu tiên Telex","Giữ nguyên phím"});
-            code = Options(p,"Bảng mã gõ",261,116,189,Legacy.Names.Take(4).ToArray());
-            face = Options(p,"Font trong ô soạn",465,116,232,fonts,Array.IndexOf(fonts,"Segoe UI"));
+            Heading(p,"Gõ tiếng Việt","Gõ “Tieengs Vieetj” để nhận “Tiếng Việt”. Từ gõ sai được sửa khi bấm dấu cách.");
+            code = Options(p,"Bảng mã gõ",34,116,200,Legacy.Names.Take(4).ToArray());
+            face = Options(p,"Font trong ô soạn",250,116,260,fonts,Array.IndexOf(fonts,"Segoe UI"));
+            vietnamese = Check(p,"Tiếng Việt  (Ctrl+Space)",528,142,190);
+            vietnamese.Checked = engine.Vietnamese = ReadVietnamese();
+            vietnamese.CheckedChanged += VietnameseChanged;
             Pad = Card(p,new Editor(engine),"Vùng soạn thảo",34,196,663,226);
+            BindEditor(Pad);
             Pad.Font = Ui(16);
-            var modern = Check(p,"Đặt dấu kiểu mới  (hoà, thuý)",34,431,310);
-            var info = TextAt(p,"Unicode",371,431,326,30,9.5f,Soft);
+            var modern = Check(p,"Đặt dấu kiểu mới  (hoà, thuý)",34,431,260);
+            correctBox = Check(p,"Tự sửa từ sai",300,431,160);
+            correctBox.Checked = engine.AutoCorrect;
+            var info = TextAt(p,"Unicode",466,431,231,30,9.5f,Soft);
             info.TextAlign = ContentAlignment.MiddleRight;
             void Changed(object sender, EventArgs e)
             {
                 Pad.Forget();
+                quickEditor?.Forget();
                 windows.Reset();
+                engine.AutoCorrect = correctBox.Checked;
+                if (correction != null) correction.Checked = engine.AutoCorrect;
                 engine.Modern = modern.Checked;
-                engine.Mode = (Mode)mode.SelectedIndex;
-                windows.Paused = engine.Mode == Mode.Literal;
                 windows.Target = (Alphabet)code.SelectedIndex;
                 string name = face.Text;
                 Alphabet target = windows.Target == Alphabet.Auto ? Legacy.FontCode(name) : windows.Target;
@@ -312,10 +440,10 @@ namespace XTyping
                 info.Text = Legacy.Names[(int)target] + (target == Legacy.FontCode(name) ? "" : "  ·  Chọn font cùng bảng mã");
                 Pad.Focus();
             }
-            mode.SelectedIndexChanged += Changed;
             code.SelectedIndexChanged += Changed;
             face.SelectedIndexChanged += Changed;
             modern.CheckedChanged += Changed;
+            correctBox.CheckedChanged += Changed;
             Changed(null,EventArgs.Empty);
             ActionAt(p,"Sao chép",34,481,124,() => Copy(Pad),true);
             ActionAt(p,"Sửa đoạn đã dán",170,481,170,() =>
