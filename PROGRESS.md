@@ -12,7 +12,7 @@ Phiên bản 1.6.0, chưa phát hành: trợ lý AI soát cả câu, nhật ký,
 
 1. Chủ dự án merge PR của fix/focus-memory (guard chặn agent merge).
 2. Ký và đăng v1.6.0 (gồm cả 1.5.0): `python3 build.py Sign` cần khóa riêng của chủ dự án. EXE dựng trên máy này chưa ký.
-3. Thử tay trong Word, Excel, Zalo, AutoCAD, Firefox, Windows Terminal: chưa thử với 1.5.0. Với 1.6.0, chạy `dist/Tests.exe LiveHook` từ một cửa sổ PowerShell: chưa chạy được.
+3. Thử tay trong Word, Excel, Zalo, AutoCAD, Firefox, Windows Terminal: chưa thử với 1.5.0 và 1.6.0. LiveHook và LiveText của 1.6.0 đã đạt trên cửa sổ thật.
 4. Đo bộ nhớ của 1.6.0 sau một ngày dùng thật, không quá 300 MB (AUD-PERF-001).
 
 ## Quyết định

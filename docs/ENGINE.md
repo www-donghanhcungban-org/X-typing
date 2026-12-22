@@ -116,10 +116,10 @@ Từ láy hiếm có mặt trong từ điển (`khẽ khàng`, `vành vạnh`). 
 
 Các lệnh sau bật móc thật, gõ vào cửa sổ do chính chúng mở và dừng khi cửa sổ mất tiêu điểm. Không dùng máy trong lúc chạy.
 
-- `dist/Tests.exe LiveHook` đạt 61/61 ở commit `2eb4080`, chưa chạy lại sau D-014: TextBox và RichTextBox với dấu cách, Enter, ngoặc, chữ số, địa chỉ email, Backspace, Caps Lock, cùng một TextBox tự hoàn thành. Tắt phần xử lý gợi ý thì phép thử cuối ra "tieếng", đúng lỗi cũ.
+- `dist/Tests.exe LiveHook` đạt 125/125 và `dist/Tests.exe LiveText <tệp văn bản> <hạt giống>` đạt 66/66 với 3.118 phím (văn bản tiếng Việt, hạt giống 17, và tiếng Anh, hạt giống 18) ngày 23/12/2026 trên mã của 1.6.0. Cửa sổ thử phải ở phía trước. Nếu Windows không cho nó tự lên thì nhấp nút của nó trên thanh tác vụ trong 5 giây đầu. LiveHook gõ vào TextBox và RichTextBox với dấu cách, Enter, ngoặc, chữ số, địa chỉ email, Backspace, Caps Lock, cùng một TextBox tự hoàn thành. Tắt phần xử lý gợi ý thì phép thử cuối ra "tieếng", đúng lỗi cũ.
 - `dist/Tests.exe LiveOmnibox <chrome.exe hoặc msedge.exe>` đạt 11/11 trên Chrome và Edge với hồ sơ tạm.
 - `dist/Tests.exe Soak 9000 1` lặp riêng lời gọi lấy ô đang có tiêu điểm và cho thấy bộ nhớ native tăng dần, 300 đến 500 byte mỗi lần. Gọi thẳng giao diện COM, dọn rác hay đổi luồng không làm mất phần này, nên cách duy nhất là hỏi ít đi.
-- `dist/Tests.exe Watch 60` theo dõi tiêu điểm như ứng dụng nhưng không cài móc bàn phím, đếm số lần hỏi. X-Typing nghe sự kiện đổi tiêu điểm của Windows, hỏi liên tục trong một giây sau khi có gì đó đổi, còn lại 4 lần mỗi giây khi đang dùng máy và 2 lần khi để yên. Đo lúc đang dùng máy: 4 đến 9 lần mỗi giây. Bản 1.4.0 hỏi khoảng 15 lần mỗi giây suốt ngày và lên 295 MB sau 10,5 giờ.
+- `dist/Tests.exe Watch 60` theo dõi tiêu điểm như ứng dụng nhưng không cài móc bàn phím, đếm số lần hỏi. X-Typing nghe sự kiện đổi tiêu điểm của Windows, hỏi liên tục trong một giây sau khi có gì đó đổi, còn lại 4 lần mỗi giây khi đang dùng máy và 2 lần khi để yên. Đo lúc đang dùng máy: 4 đến 9 lần mỗi giây. Bản 1.4.0 hỏi tối đa 15 lần mỗi giây suốt ngày (theo mã, không đo) và lên 295 MB sau 10,5 giờ.
 
 ## Kiểm tra ô nhập ngày 21/12/2026
 

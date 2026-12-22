@@ -10,9 +10,11 @@ namespace XTyping
     internal sealed partial class WindowsInput
     {
         // Test assembly only. No system hooks: inspect our own disposable form.
-        internal WindowsInput() : this(new Bilingual())
+        internal WindowsInput() : this(new Bilingual(),true) { }
+        // X-Typing leaves its own windows alone, but the live tests type into one of theirs.
+        internal WindowsInput(Bilingual engine,bool ownWindows) : this(engine)
         {
-            ownId = -1;
+            if (ownWindows) ownId = -1;
         }
         internal IntPtr BrowserFixture()
         {
@@ -344,7 +346,7 @@ namespace XTyping
             var shared = new Bilingual();
             using (var form = new Form { Text = "X-Typing • Kiểm tra móc bàn phím", Width = 460, Height = 200, TopMost = true })
             using (var reader = new Proofreader(shared))
-            using (var adapter = new WindowsInput(shared) { AcceptSimulated = true, Proof = reader })
+            using (var adapter = new WindowsInput(shared,true) { AcceptSimulated = true, Proof = reader })
             {
                 async Task<bool> Keys(string text)
                 {
@@ -383,6 +385,7 @@ namespace XTyping
                                 await Task.Delay(150);
                                 for (int i = 0; i < 20 && !adapter.Ready; i++) await Task.Delay(50);
                                 string label = box.GetType().Name + " " + keys.Replace("\n","⏎").Replace("\b","<").Replace("\f","^");
+                                Eq(adapter.Ready || !adapter.IsForeground(form.Handle),true,label + " recognized the field");
                                 bool sent = await Keys(keys);
                                 Eq(sent,true,label + " kept the focus");
                                 if (sent) Eq(box.Text.Replace("\r",""),expected,label);
@@ -406,11 +409,21 @@ namespace XTyping
                         reader.Use(Proofing.Model,judge,false,"test");
                         foreach (string[] c in new[] {
                             new[] { "tooi ddang suwax nhaf …","Tôi đang sửa nhà " }, new[] { "tooi ddang suwax nhaf ddeer…","Tôi đang sửa nhà để" },
-                            new[] { "tooi ddang suwax nhaf ddeer… owr ","Tôi đang sửa nhà để ở " }, new[] { "ho ddang suwax cuwar …\b","Ho đang sữa cửa " } })
+                            new[] { "tooi ddang suwax nhaf ddeer… owr ","Tôi đang sửa nhà để ở " }, new[] { "tooi ddang suwax nhaf\n…","Tôi đang sữa nhà\n" } })
                         {
                             await Check(Lines(),caps + c[0],c[1]);
                             await Check(new RichTextBox(),caps + c[0],c[1]);
                         }
+                        // Taken back with Backspace, and then left alone for as long as X-Typing runs.
+                        foreach (bool rich in new[] { false, true })
+                            using (var fresh = new Proofreader(shared))
+                            {
+                                adapter.Proof = fresh;
+                                fresh.Use(Proofing.Model,judge,false,"test");
+                                foreach (string keys in new[] { "ho ddang suwax cuwar …\b", "ho ddang suwax cuwar …" })
+                                    await Check(rich ? new RichTextBox() : Lines(),caps + keys,"Ho đang sữa cửa ");
+                                adapter.Proof = reader;
+                            }
                         reader.Use(Proofing.Off,null,false,"");
                         // A box that completes what is typed: "tie" shows "tie dài" with " dài" selected.
                         var source = new AutoCompleteStringCollection();
