@@ -83,7 +83,7 @@ namespace XTyping
             if (e.KeyCode == Keys.Enter && !e.Control && !e.Alt && !ReadOnly && engine.Vietnamese &&
                 SelectionLength == 0 && SelectionStart == expectedCaret)
             {
-                Edit settled = session.Settle('\0', true);
+                Edit settled = session.Settle('\n', true);
                 if (settled != null) Change(settled);
             }
             if (e.Control || e.Alt || e.KeyCode == Keys.Delete ||
@@ -104,8 +104,9 @@ namespace XTyping
                 Forget();
                 string text = Text;
                 int caret = Math.Min(SelectionStart, text.Length), from = Math.Max(0, caret - 40);
-                sentence.Seed((from > 0 ? "\uFFFF" : "") + text.Substring(from, caret - from));
-                session.Join(text.Substring(from, caret - from));
+                string before = (from > 0 ? "\uFFFF" : "") + text.Substring(from, caret - from);
+                sentence.Seed(before);
+                session.Join(before, Code);
             }
             if (!session.Active && !session.Literally && SelectionLength == 0 && Code == Alphabet.Unicode &&
                 "sfrxjzwaeod".IndexOf(char.ToLowerInvariant(key)) >= 0) Reopen(key);

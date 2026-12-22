@@ -238,10 +238,15 @@ namespace XTyping
                     Eq(Named("Khóa API").Text, "", "the key leaves the screen");
                     Eq(Until(() => page.Controls.OfType<Label>().Any(l => l.Text.StartsWith("Hoạt động tốt"))), true, "the trial works");
                     Eq(server.Heads[0].Contains("Bearer sk-visible"), true, "the server gets the key");
+                    Named("Địa chỉ máy chủ nhận").Text = server.Url + "/report";
+                    Named("Mật khẩu").Text = "mật-khẩu-dài-16-ký-tự";
+                    ((Button)Named("Lưu và gửi")).PerformClick();
+                    Eq(page.Controls.OfType<Label>().Any(l => l.Text.Contains("chữ không dấu")), true, "a password that would not arrive");
                     using (var saved = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(testKey))
                     {
                         string all = string.Join(" ", saved.GetValueNames().Select(n => n + "=" + saved.GetValue(n)));
                         Eq(all.Contains("sk-visible"), false, "the key is not readable in the registry");
+                        Eq(all.Contains("Report"), false, "no report was switched on");
                         Eq(all.Contains("Proofing=2") && all.Contains("ProviderModel=small"), true, "saved: " + all);
                     }
                     ui.Navigate(0);
@@ -312,6 +317,8 @@ namespace XTyping
                 else if (" ,.;:!?".IndexOf(c) >= 0) session.Commit(c);
                 else session.Settle(c, true);
         }
+        static void Put(Journal journal, string from, string to, string before = "", long word = 0) =>
+            journal.Fixed(new[] { new Slip { By = Journal.Typing, From = from, To = to, Before = before, Word = word } });
         static void Proof()
         {
             // Words that are finished can still be exchanged, and one Backspace takes it back.
@@ -517,15 +524,15 @@ namespace XTyping
             using (var journal = new Journal(folder, false))
             {
                 File.Delete(journal.File);
-                journal.Fixed("tu", "nghành", "ngành", "");
+                Put(journal, "nghành", "ngành");
                 journal.Flush(true);
                 Eq(File.Exists(journal.File), false, "nothing is written unless asked for");
                 using (var server = new Server("200 OK\n{}", "500 Oops\n", "200 OK\n{}"))
                 {
                     journal.Use(false, true, server.Url + "/report", Secret.Lock("a-token", server.Url));
                     foreach (string line in "nghành ngành các|nghành ngành các|Nghĩa Nghỉa anh|abc1 x y|đườg đường ".Split('|'))
-                        journal.Fixed("tu", line.Split(' ')[0], line.Split(' ')[1], line.Split(' ')[2]);
-                    journal.Undone();
+                        Put(journal, line.Split(' ')[0], line.Split(' ')[1], line.Split(' ')[2], line.Length);
+                    journal.Undone("đườg đường ".Length, true);
                     journal.Flush(true);
                     Eq(File.Exists(journal.File), false, "reports do not switch the log on");
                     Eq(journal.Send(), 3, "three corrections sent");
@@ -553,7 +560,7 @@ namespace XTyping
                     Eq(File.Exists(words), false, "switching off throws away what waited");
                     journal.Use(false, true, server.Url + "/report", Secret.Lock("a-token", server.Url));
                     b.Journal = null;
-                    journal.Fixed("tu", "bieets", "biết", "");
+                    Put(journal, "bieets", "biết");
                     journal.Flush(true);
                     try { journal.Send(); Eq("sent", "refused", "a broken server"); } catch (WebException) { }
                     Eq(File.ReadAllLines(words).Length, 1, "kept until the server takes them");
@@ -565,13 +572,13 @@ namespace XTyping
             {
                 var journal = new Journal(folder, false);
                 journal.Use(true, true, silent.Url, "");
-                journal.Fixed("tu", "bieets", "biết", "");
+                Put(journal, "bieets", "biết");
                 journal.Flush(true);
                 var sending = new Thread(() => { try { journal.Send(); } catch (Exception e) when (e is WebException || e is AgentException || e is IOException) { } }) { IsBackground = true };
                 sending.Start();
                 Thread.Sleep(200);
                 var watch = System.Diagnostics.Stopwatch.StartNew();
-                journal.Fixed("tu", "bieets", "biết", "");
+                Put(journal, "bieets", "biết");
                 journal.Dispose();
                 Eq(watch.ElapsedMilliseconds < 1000, true, "closing does not wait for the server");
             }

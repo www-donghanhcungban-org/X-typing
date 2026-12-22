@@ -95,6 +95,7 @@ namespace XTyping
             Marks(b);
             Agents();
             Proof();
+            Privacy();
             Eq(b.Repair("xoong boong cos"), "xoong boong có", "repair keeps syllables");
             var cs = new Session(b);
             string text = "";
@@ -565,6 +566,20 @@ namespace XTyping
                 box.Select(box.TextLength, 0);
                 Eq(box.Feed('j'),true,"tone on the last word");
                 Eq(box.Text,"xin chào bạn","last word");
+                // Typed on after an address that is longer than what is read of it.
+                Proofreader usual = box.Proof;
+                var judge = new Oracle { Answer = (text,questions) => new System.Collections.Generic.Dictionary<int,string>() };
+                using (var reader = box.Proof = new Proofreader(new Bilingual()))
+                {
+                    reader.Use(Proofing.Model,judge,false,"m");
+                    box.Text = "https://congty.vn/bao-cao-tai-chinh-quy-ba-nam-nay-cua-anh-";
+                    box.Select(box.TextLength,0);
+                    foreach (char key in "nguyenhung ddang suwax nhaf ")
+                        if (!box.Feed(key)) box.SelectedText = key.ToString();
+                    Eq(Until(() => judge.Texts.Count > 0),true,"the rest is read");
+                    Eq(judge.Texts[0],"########## đang sữa nhà ","but not the end of the address");
+                }
+                box.Proof = usual;
                 box.Clear();
                 foreach (string address in new[] { "an@gas.vn", "lan@nas.vn", "to@too" })
                 {
@@ -637,6 +652,7 @@ namespace XTyping
             if (args.Length == 2 && args[0] == "Suspects") { Suspects(args[1]); return 0; }
             if (args.Length > 1 && args[0] == "Gate") { Gate(args); return 0; }
             if (args.Length > 1 && args[0] == "Mend") { Mend(args); return 0; }
+            if (args.Length == 3 && args[0] == "LeakFuzz") return LeakFuzz(int.Parse(args[1]), int.Parse(args[2])) == 0 ? 0 : 1;
             if (args.Length == 3 && args[0] == "AmendFuzz") return AmendFuzz(int.Parse(args[1]), int.Parse(args[2])) == 0 ? 0 : 1;
             if (args.Length > 4 && args[0] == "Judge") { Judge(args); return 0; }
             if (args.Length > 2 && args[0] == "Spelling") { Spelling(args[1],args.Skip(2)); return 0; }

@@ -99,3 +99,10 @@
 - Chọn: 32: sửa 698 lỗi, hỏng 4 từ đúng, văn bản thật không hỏng từ nào
 - Lý do (tiêu chí chất lượng cuối): Đổi một từ đúng tệ hơn để sót một từ sai; lỗi dưới mức này vẫn được hỏi AI nếu bật. Đo bằng Tests.exe Mend trên 236.220 từ có lỗi và 47.604 từ đúng
 - Đường lùi: Đổi Proofreader.Certain trong src/Proofreader.cs
+
+### D-017 · 2026-12-22T22:35:51+00:00 · Khi nào một từ vừa gõ được soát theo câu, gửi đi hoặc ghi nhật ký
+
+- Phương án: (1) Chỉ sau dấu cách hoặc xuống dòng, vì hue. có thể thành hue.tran@…; từ sát dấu câu mà chưa có dấu cách thì chờ · (2) Ngay sau dấu câu, kiểm địa chỉ bằng phần đã gõ · (3) Ngay sau dấu câu nhưng chỉ dùng thống kê trong máy
+- Chọn: Chỉ sau dấu cách hoặc xuống dòng, vì hue. có thể thành hue.tran@…; từ sát dấu câu mà chưa có dấu cách thì chờ
+- Lý do (tiêu chí chất lượng cuối): Ngay sau dấu chấm chưa thể biết là hết câu hay giữa địa chỉ email; bản cũ đã gửi phần đầu email. Đổi lại sửa được 660 lỗi thay vì 698 trên 236.220 từ, không hỏng thêm từ đúng. Phần chữ từ dấu cách gần nhất được nhớ nguyên văn thay cho hai cờ, nên mọi đường xóa danh sách từ đều giữ được nó
+- Đường lùi: Bỏ điều kiện starts[i] > end trong Session.Review (src/Bilingual.cs)

@@ -23,7 +23,7 @@ namespace XTyping
     {
         // From this margin the neighbours alone are right 99 times in 100, and one right word in many
         // thousands is changed. Measured with "Tests.exe Mend": 28 corrects half as many again, but spoils
-        // twice as many right ones.
+        // three times as many right ones.
         internal static double Certain = 32;
         // A word at the end of the text waits this long for the next one to judge it by.
         internal static int Patience = 700;
@@ -54,7 +54,7 @@ namespace XTyping
             public IProofed Where;
             public int When;
             public Dictionary<long, string> Words;
-            public List<Tuple<string, string, string, string>> Notes;
+            public List<Slip> Notes;
         }
         Late late;
 
@@ -77,12 +77,19 @@ namespace XTyping
                 this.mode = mode;
                 this.judge = mode == Proofing.Model ? judge : null;
                 this.remote = remote;
-                this.label = label ?? "";
+                this.label = Tag(label);
                 resting = stopped = false;
                 failures = 0;
                 passage = null;
                 late = null;
             }
+        }
+
+        // A model may be a file: its folder would tell who the user is.
+        internal static string Tag(string model)
+        {
+            string name = Regex.Replace((model ?? "").Split('/', '\\').Last(), @"[^\w.: -]", "").Trim();
+            return name.Length == 0 ? "ai" : name.Substring(0, Math.Min(60, name.Length));
         }
 
         // Called for every finished word, on the thread of the keyboard hook: it only leaves the text here.
@@ -138,7 +145,9 @@ namespace XTyping
             Late again;
             lock (door) { again = late; late = null; }
             if (again != null && again.Where == where && again.When == when) Hand(again);
-            bool complete = true, ended = Regex.IsMatch(now.Text, @"[.!?]\s*$");
+            string whole = now.Text.Substring(0, now.Text.LastIndexOf(' ') + 1);
+            int latest = now.Starts.Count(s => s < whole.Length) - 1;
+            bool complete = true, ended = Regex.IsMatch(whole, @"[.!?] +$") && whole.Length == now.Text.Length;
             var sure = new List<Case>();
             var open = new List<Case>();
             List<Suspect> suspects = engine.Suspects(now.Text, out string masked);
@@ -147,9 +156,9 @@ namespace XTyping
             {
                 int at = Array.IndexOf(now.Starts, s.Start);
                 // Without the word before it, "tòi" of "tìm tòi" looks like a mistake.
-                if (at < 0 || at == 0 && now.Cut || s.Start < now.Hidden) continue;
+                if (at < 0 || at == 0 && now.Cut || now.Unsure[at]) continue;
                 lock (door) if (seen.Contains(now.Ids[at])) continue;
-                bool last = at == now.Ids.Length - 1 && Regex.IsMatch(now.Text, @"\p{L} +$");
+                bool last = at == latest && Regex.IsMatch(whole, @"\p{L} +$");
                 if (last && !patient) { complete = false; continue; }
                 lock (door) if (settled.Contains(Around(now, at))) continue;
                 var found = new Case { Question = engine.Ask(now.Text, s), At = at, Id = now.Ids[at], Last = last };
@@ -241,13 +250,13 @@ namespace XTyping
         int Deliver(IProofed where, int when, string masked, Passage now, Dictionary<Case, int> picks, string by)
         {
             var words = new Dictionary<long, string>();
-            var notes = new List<Tuple<string, string, string, string>>();
+            var notes = new List<Slip>();
             foreach (var pick in picks)
             {
                 string from = pick.Key.Question.Options[0], to = pick.Key.Question.Options[pick.Value];
                 lock (door) if (declined.Contains(from + ">" + to)) continue;
                 words[pick.Key.Id] = to;
-                notes.Add(Tuple.Create(by, from, to, Regex.Match(masked.Substring(0, now.Starts[pick.Key.At]), @"\p{L}+(?= $)").Value));
+                notes.Add(new Slip { Word = pick.Key.Id, By = by, From = from, To = to, Before = now.Ahead(masked, pick.Key.At) });
             }
             return words.Count == 0 ? 0 : Hand(new Late { Where = where, When = when, Words = words, Notes = notes });
         }
@@ -256,10 +265,14 @@ namespace XTyping
         {
             for (int i = 0; i < Tries; i++)
             {
-                bool? changed = item.Where.Amend(item.Words, item.When);
-                if (changed == true) { engine.Journal?.Fixed(item.Notes); return item.Words.Count; }
-                if (changed == false) return 0;
                 lock (door) if (closing || mode == Proofing.Off) return 0;
+                bool? changed = item.Where.Amend(item.Words, item.When);
+                if (changed == false) return 0;
+                if (changed == true)
+                {
+                    engine.Journal?.Fixed(item.Notes.Where(n => item.Words.ContainsKey(n.Word)));
+                    return item.Words.Count;
+                }
                 Thread.Sleep(100);
             }
             // Once more when the next word is finished.
@@ -299,10 +312,10 @@ namespace XTyping
                     Dictionary<int, string> chosen = Put(asked, masked, open);
                     if (chosen == null) asked = null;
                     else foreach (var pick in chosen) fixes.Add(new KeyValuePair<Question, string>(open[pick.Key], pick.Value));
-                    if (chosen != null) engine.Journal?.Fixed(chosen.Select(c => Tuple.Create(by, open[c.Key].Options[0], c.Value, "")));
                 }
                 var mended = new StringBuilder(sentence);
                 lock (door) fixes.RemoveAll(f => declined.Contains(f.Key.Options[0] + ">" + f.Value));
+                engine.Journal?.Fixed(fixes.Where(f => open.Contains(f.Key)).Select(f => new Slip { By = by, From = f.Key.Options[0], To = f.Value, Before = "" }));
                 foreach (var fix in fixes.OrderByDescending(f => f.Key.Start)) mended.Remove(fix.Key.Start, fix.Key.Length).Insert(fix.Key.Start, fix.Value);
                 better.Append(mended);
             }

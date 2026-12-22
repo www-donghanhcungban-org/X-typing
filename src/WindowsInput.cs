@@ -627,6 +627,11 @@ namespace XTyping
         {
             if (vk == 32) return ' '; // with Shift held too
             if (vk >= 0x60 && vk <= 0x69) return (char)('0' + vk - 0x60);
+            // The numeric keypad. Its decimal key depends on the layout and stays unknown.
+            if (vk == 0x6A) return '*';
+            if (vk == 0x6B) return '+';
+            if (vk == 0x6D) return '-';
+            if (vk == 0x6F) return '/';
             foreach (char c in " ,.;:!?@_0123456789\"'()[]{}<>/\\|-+=*&^%$#~`")
             {
                 short key = scan(c);
@@ -700,7 +705,7 @@ namespace XTyping
                 // goes on, usually with a space.
                 string before = c.Before ?? (newLine && vk >= 65 && vk <= 90 ? "" : null);
                 sentence.Seed(before);
-                session.Join(before);
+                session.Join(before,Target == Alphabet.Auto ? c.Encoding : Target);
                 line = null;
             }
             bool shift = Down(16), active = session.Active;
@@ -738,7 +743,7 @@ namespace XTyping
                 if (!c.Plain && !c.Direct && c.Epoch == Volatile.Read(ref epoch)) Proof?.Note(this,session.Review(),c.Epoch);
                 return sent;
             }
-            else if (EndsWord(vk)) edit = session.Settle(typed, !c.Terminal && !c.Plain);
+            else if (EndsWord(vk)) edit = session.Settle(vk == 13 ? '\n' : vk == 9 ? '\t' : typed, !c.Terminal && !c.Plain);
             else { session.End(); return false; }
             // Send the key again after the text, so that it cannot arrive first.
             return edit != null && (edit.Remove > 0 || edit.Insert.Length > 0) && Emit(edit, c) && Press(vk,scan,extended);

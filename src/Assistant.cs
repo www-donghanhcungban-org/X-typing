@@ -246,6 +246,8 @@ namespace XTyping
             string where = reportTo.Text.Trim();
             if (!Agent.Allowed(where)) { answer.Text = "Địa chỉ máy chủ phải là https, hoặc http trong máy và mạng nội bộ."; return; }
             string password = reportSecret.Text.Trim();
+            // It travels in a header, where other letters are lost on the way.
+            if (password.Any(c => c < '!' || c > '~')) { answer.Text = "Mật khẩu gửi báo cáo chỉ gồm chữ không dấu, số và ký hiệu, không có dấu cách."; return; }
             if (!Agrees("X-Typing sẽ gửi từ sai, từ đúng, từ đứng trước, cách sửa và số lần tới " + where + " mỗi giờ.\n\nKhông gửi câu, tên người dùng hay tên máy. Bật gửi?")) return;
             if (password.Length > 0 && !Agrees(Secret.Warning(where).Replace("khóa", "mật khẩu").Replace("Khóa", "Mật khẩu"))) return;
             SaveText("ReportTo", where);

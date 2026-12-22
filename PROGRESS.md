@@ -6,7 +6,7 @@ Cập nhật ngày 23/12/2026. Nhánh feat/ai-proofread, đích: claude/phone-sh
 
 Phiên bản 1.5.0: từ không phải tiếng Việt trở về phím gốc (D-011), viết hoa đầu câu, từ trùng hai tiếng theo ngữ cảnh, Backspace xóa từng chữ (D-012), bật tiếng Việt thì ưu tiên tiếng Việt (D-013), sửa chính tả theo xác suất (D-014), móc bàn phím chạy luồng riêng. Số đo ở docs/ENGINE.md, phát hiện ở docs/ops/AUDIT-STATUS.md. Đã merge, chưa phát hành.
 
-Phiên bản 1.6.0 (nhánh này): trợ lý AI soát cả câu, nhật ký, máy nhận báo cáo `server/report.py` (D-015, D-016). Đã qua hai lượt rà độc lập (bảo mật, tính đúng), phát hiện đã sửa. Chi tiết ở docs/AGENT.md.
+Phiên bản 1.6.0 (nhánh này): trợ lý AI soát cả câu, nhật ký, máy nhận báo cáo `server/report.py` (D-015, D-016, D-017). Đã qua ba lượt rà độc lập (bảo mật, tính đúng, bản sửa), phát hiện đã sửa. Chi tiết ở docs/AGENT.md.
 
 ## Tiếp theo
 
@@ -17,7 +17,7 @@ Phiên bản 1.6.0 (nhánh này): trợ lý AI soát cả câu, nhật ký, máy
 
 ## Quyết định
 
-- D-001 đến D-016 trong docs/autopilot/DECISIONS.md. Bộ gõ Windows WinForms trên .NET Framework 4.8, chỉ tiếng Việt Telex.
+- D-001 đến D-017 trong docs/autopilot/DECISIONS.md. Bộ gõ Windows WinForms trên .NET Framework 4.8, chỉ tiếng Việt Telex.
 - Cập nhật OTA chỉ cài khi chữ ký khớp khóa nhúng. Khóa riêng do chủ dự án giữ, không nằm trong kho.
 
 ## Bàn giao phiên
