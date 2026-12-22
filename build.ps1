@@ -17,7 +17,7 @@ try {
     $flags = @('/noconfig','/nostdlib+','/langversion:latest','/utf8output','/nologo','/deterministic+',
         '/optimize+','/warn:4','/warnaserror+','/codepage:65001',"/pathmap:$PSScriptRoot=/_")
     foreach ($ref in $references) { $flags += "/reference:$runtime\$ref.dll" }
-    $words = '/resource:src/english.txt,XTyping.english.txt'
+    $words = @('/resource:src/english.txt,XTyping.english.txt','/resource:src/syllables.txt,XTyping.syllables.txt')
     function Invoke-Compiler([string[]]$arguments) {
         & dotnet $compiler @flags @arguments
         if ($LASTEXITCODE -ne 0) { throw "Compiler exited with $LASTEXITCODE" }

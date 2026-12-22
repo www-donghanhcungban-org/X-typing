@@ -4,7 +4,7 @@ Cập nhật ngày 23/12/2026. Nhánh feat/perfect-typing (đích: claude/phone-
 
 ## Đang làm
 
-Phiên bản 1.5.0: từ không phải tiếng Việt trở về phím gốc (D-011), viết hoa đầu câu, từ trùng hai tiếng theo ngữ cảnh, Backspace xóa từng chữ (D-012), móc bàn phím chạy luồng riêng. Số đo ở docs/ENGINE.md, phát hiện ở docs/ops/AUDIT-STATUS.md.
+Phiên bản 1.5.0: từ không phải tiếng Việt trở về phím gốc (D-011), viết hoa đầu câu, từ trùng hai tiếng theo ngữ cảnh, Backspace xóa từng chữ (D-012), bật tiếng Việt thì ưu tiên tiếng Việt (D-013), sửa chính tả theo xác suất (D-014), móc bàn phím chạy luồng riêng. Số đo ở docs/ENGINE.md, phát hiện ở docs/ops/AUDIT-STATUS.md.
 
 ## Tiếp theo
 
@@ -15,7 +15,7 @@ Phiên bản 1.5.0: từ không phải tiếng Việt trở về phím gốc (D-
 
 ## Quyết định
 
-- D-001 đến D-012 trong docs/autopilot/DECISIONS.md. Bộ gõ Windows WinForms trên .NET Framework 4.8, chỉ tiếng Việt Telex.
+- D-001 đến D-014 trong docs/autopilot/DECISIONS.md. Bộ gõ Windows WinForms trên .NET Framework 4.8, chỉ tiếng Việt Telex.
 - Cập nhật OTA chỉ cài khi chữ ký khớp khóa nhúng. Khóa riêng do chủ dự án giữ, không nằm trong kho.
 
 ## Bàn giao phiên

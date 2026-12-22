@@ -36,7 +36,7 @@ Thoát bản cũ từ khay hệ thống trước khi mở bản mới. Chọn Un
 
 | Phím / thao tác | Kết quả |
 | --- | --- |
-| Từ gõ sai rồi dấu cách: `tooii`, `dduocwcj`, `khoonggg` | tôi, được, không |
+| Từ gõ sai rồi dấu cách: `dduowfg`, `bieet`, `nghanhf`, `trieenx` | đường, biết, ngành, triển |
 | Backspace ngay sau khi từ được tự sửa | Trả lại chữ đã gõ, bỏ dấu cách |
 | `tieengs`, `tieesng`, `tienges` | tiếng |
 | `dduwowngf`, `dduowngf`, `dduwongf`, `duongwwfd` | đường |
@@ -59,11 +59,11 @@ Xóa lùi qua dấu cách (hoặc `, . ; : ! ?`) về cuối từ vừa gõ rồ
 
 ### Từ tiếng Anh
 
-Khoảng 31.000 từ tiếng Anh thông dụng mà Telex sẽ làm biến dạng (`google`, `school`, `book`, `reset`, `password`…) được giữ nguyên ngay khi gõ. F9 đổi sang cách đọc tiếng Việt, ví dụ `reset` thành rết (hoặc gõ `reets`).
+Khoảng 57.000 từ và tên riêng tiếng Anh mà Telex sẽ làm biến dạng (`google`, `school`, `book`, `reset`, `Oxford`…) được giữ nguyên ngay khi gõ. F9 đổi sang cách đọc tiếng Việt, ví dụ `reset` thành rết (hoặc gõ `reets`).
 
 Từ khác, khi gõ xong mà không phải âm tiết tiếng Việt và cũng không phải lỗi gõ nhận ra được, sẽ trở lại đúng các phím đã gõ. Việc này xảy ra ở dấu cách, dấu câu, ngoặc, Enter, Tab và cả trong Terminal, khi bật **Tự sửa từ sai**.
 
-Một số từ tiếng Anh gõ ra đúng một từ tiếng Việt có thật (`this` = thí, `last` = lát, `been` = bên, `see` = sê). X-Typing xét các từ vừa gõ trước đó: `Internet of Things`, `Pro Max`, `the list of these` giữ tiếng Anh, còn `file cuar tooi laf this nghieemj` vẫn ra thí nghiệm. Từ đầu tiên của một câu tiếng Anh có thể vẫn bị đọc theo Telex. Khi đó bấm F9 ngay trong từ, tắt tiếng Việt bằng Ctrl+Space, hoặc thêm từ vào **Từ điển riêng**. Thói quen gõ lặp phím để hủy dấu vẫn dùng được: `tesst` ra test, `thiss` ra this.
+Khi bật tiếng Việt, tiếng Việt được ưu tiên: phím gõ ra một từ tiếng Việt có nghĩa thì ra từ đó (`this` = thí, `last` = lát, `been` = bên, `see` = sê). Khi tắt bằng Ctrl+Space, mọi phím giữ nguyên. Có hai ngoại lệ. Thứ nhất, các từ mà trong văn bản tiếng Việt nghĩa tiếng Anh gặp nhiều hơn hẳn thì giữ tiếng Anh: `gas`, `room`, `town`, `test`, `days`. Thứ hai, khi các từ vừa gõ trước đó là tiếng Anh: `Internet of Things`, `Pro Max`, `the list of these`. Muốn đổi một từ thì bấm F9 ngay trong từ, hoặc thêm vào **Từ điển riêng** (`gas=gá`). Gõ lặp phím để hủy dấu vẫn dùng được: `tesst` ra test, `thiss` ra this.
 
 Viết tắt có Đ gõ `dd` ở bất kỳ đâu trước nguyên âm: `HDDQT` = HĐQT, `QDD` = QĐ. Vì vậy ổ cứng HDD gõ là `HDDD`.
 
@@ -75,7 +75,12 @@ Bật sẵn; tắt bằng ô **Viết hoa đầu câu**, lựa chọn được n
 
 ### Tự sửa từ sai
 
-Bật sẵn; tắt bằng ô **Tự sửa từ sai** hoặc menu khay, lựa chọn được nhớ cho lần mở sau. Khi gõ xong từ (dấu cách, `, ; : ! ?`), nếu từ không thể là một âm tiết tiếng Việt, X-Typing thử bỏ chữ thừa, đảo hai phím hoặc đổi sang phím bên cạnh và chọn âm tiết thông dụng gần nhất. Chỉ đoán khi phím đã gõ có dấu hiệu rõ là tiếng Việt; không chắc thì trả lại phím gốc. Không đoán trước dấu chấm, Enter, Tab, trong Terminal, với từ viết hoa giữa chừng hoặc từ trong từ điển riêng. Từ mượn viết liền thông dụng (`balô`, `ôtô`, `kilôgam`) được giữ. Âm tiết đúng cấu trúc nhưng sai nghĩa (ví dụ `cảm ơm`) không được phát hiện. Nếu đoán sai, nhấn Backspace để lấy lại.
+Bật sẵn; tắt bằng ô **Tự sửa từ sai** hoặc menu khay, lựa chọn được nhớ cho lần mở sau. Khi gõ xong một từ không có nghĩa trong tiếng Việt, X-Typing tìm từ có khả năng nhất là từ bạn định gõ, dựa vào kiểu trượt tay, mức thông dụng của từ và từ đứng trước nó.
+
+- Sửa: thiếu, thừa, đảo hoặc nhầm một phím (`dduowfg` đường, `khoonggg` không), quên dấu thanh (`bieet` biết), nhầm hỏi ngã (`trieenx` triển), sai quy tắc c/k, g/gh, ng/ngh (`nghanhf` ngành).
+- Không sửa: từ có nghĩa dù hiếm (kể cả khi dùng nhầm chỗ, như `cảm ơm`), từ trong từ điển riêng, tên riêng tự viết hoa, từ gõ không dấu (`khong`), tiếng lóng cố ý như `zậy`, `kưng`, `dzô`, `fòng`.
+- Trước dấu chấm, Enter và ngoặc chỉ sửa khi rất chắc. Không đoán trong Terminal; ở thanh địa chỉ và trình soạn mã không đoán trước dấu chấm.
+- Đoán sai thì nhấn Backspace ngay để lấy lại chữ đã gõ. Không chắc thì trả lại phím gốc.
 
 **Rê chuột để gợi ý** được bật sẵn trong ô soạn. Dừng khoảng 0,4 giây trên từ, di chuột xuống danh sách gợi ý rồi bấm chọn. Chỉ lần xuất hiện dưới chuột được thay. Ctrl+Z hoàn tác trong ô soạn. Di chuột ra ngoài để đóng. Khi có vùng văn bản đang chọn, bỏ chọn trước.
 
@@ -123,6 +128,8 @@ Lệnh đầu kiểm tra mã, biên dịch `dist/X-Typing.exe`, chạy kiểm th
 Chạy `python3 build.py All` để kiểm tra nguồn, biên dịch và chạy bộ kiểm thử gồm WinForms. Cần Windows x64, .NET Framework 4.8, .NET SDK 8 trở lên và Python 3.13 trở lên. Lệnh `./release-check.ps1` dùng Bash của Git for Windows để kiểm định trên Windows kể cả khi máy có WSL. Lệnh trả lại mã thoát của cổng phát hành và phục hồi PATH sau khi chạy.
 
 ## Giấy phép dữ liệu
+
+`src/syllables.txt` (nhúng trong EXE) chỉ gồm số đếm và danh sách từ, theo giấy phép [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Nguồn: Wikipedia tiếng Việt và Wiktionary tiếng Việt (những người đóng góp), [FrequencyWords](https://github.com/hermitdave/FrequencyWords) của Hermit Dave, đếm từ OpenSubtitles.org.
 
 `src/english.txt` (nhúng trong EXE) lấy từ SCOWL 2020.12.07, http://wordlist.aspell.net, đã lọc còn các từ bị Telex thay đổi.
 

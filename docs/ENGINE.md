@@ -5,7 +5,9 @@ Ngày đối chiếu 23/12/2026.
 ## Chọn từ
 
 1. Giữ tối đa 24 phím chữ của từ đang nhập. Mỗi phím tạo lại ứng viên Telex, tách phụ âm đầu, cụm nguyên âm và âm cuối. Chọn vị trí dấu sau khi biết cụm nguyên âm. Phím lùi bỏ một phím gốc.
-2. Quy tắc người dùng được xét trước, rồi từ tiếng Anh trong `Foreign.cs` và `english.txt` (D-010, D-011), mọi từ còn lại đọc theo Telex. Chữ mà Telex không đổi (`many`, `calo`) không bao giờ bị sửa. `Session` nhớ 16 từ đã kết thúc để Backspace qua dấu phân cách mở lại từ. Không có chế độ tiếng Anh; Ctrl+Space chỉ tắt hoặc bật tiếng Việt (D-009). Khi gặp dấu phân cách, `Correction.cs` chỉ xử lý từ sai cấu trúc âm tiết (bảng vần trong `Telex.cs`): thử gộp phím lặp hoặc đảo hai phím; chỉ thử bỏ hay đổi phím khi có mũ, móc, đ hoặc thanh gõ bằng f, j. Chỉ nhận ứng viên trong danh sách âm tiết thông dụng tự soạn (không nhúng Viet74K vì giấy phép GPL). Không có ứng viên thì trả lại phím gốc. Trên Viet74K, 137 trong 9.065 chuỗi gõ đúng bị thay đổi, phần lớn là lỗi chính tả trong danh sách, tên dân tộc và từ mượn hiếm.
+2. Quy tắc người dùng được xét trước, rồi từ tiếng Anh trong `Foreign.cs` và `english.txt` (D-010, D-011), mọi từ còn lại đọc theo Telex. Chữ mà Telex không đổi (`many`, `calo`) không bao giờ bị sửa. `Session` nhớ 16 từ đã kết thúc để Backspace qua dấu phân cách mở lại từ. Không có chế độ tiếng Anh; Ctrl+Space chỉ tắt hoặc bật tiếng Việt (D-009). Khi bật, tiếng Việt thắng nếu phím gõ ra một từ có nghĩa (D-013); từ trùng chỉ thành tiếng Anh khi các từ trước nó là tiếng Anh, hoặc khi nghĩa tiếng Anh gặp nhiều hơn trong văn bản tiếng Việt thật (danh sách trong `Foreign.cs`).
+
+   Khi gặp dấu phân cách, `Correction.cs` và `Spelling.cs` xét từ không có trong từ điển `syllables.txt` (D-014). Mô hình kênh nhiễu: với mọi từ cách một lần trượt tay, điểm = giá của kiểu trượt + -4 ln xác suất của từ, một mình và sau từ đứng trước. Từ sai cấu trúc được thay khi điểm tốt hơn khả năng chuỗi phím là tiếng Anh (`Strangeness`, xác suất ba chữ cái liền nhau trong `english.txt`). Từ đúng cấu trúc mà không có nghĩa được thay khi điểm tốt hơn chính nó một khoảng `Sure`. Không có từ nào đạt thì trả lại phím gốc hoặc giữ chữ đang thấy.
 3. So sánh tiền tố chung và chỉ ghi lại phần đuôi thay đổi. Giữ bảng mã trong suốt một từ. Đổi vùng nhập, bấm chuột, dùng phím tắt hoặc đổi chế độ sẽ xóa trạng thái ghép.
 4. Gợi ý dùng cách hiểu phím Telex, đảo các lỗi có đối chiếu từ tiếng Anh, nhóm tiếng Việt cùng chữ nền, các dấu khả dĩ và một thao tác thêm, bớt, đổi hoặc đảo chữ. Tối đa sáu lựa chọn mỗi cột. Nên thêm tên riêng và thuật ngữ vào từ điển riêng. Không lưu lịch sử để xếp hạng.
 5. Dữ liệu gõ giữ dưới Unicode trước khi xuất. Tên font là dấu hiệu chọn bảng mã. Khi chuyển văn bản dán, ưu tiên dấu hiệu đặc thù theo từng từ rồi xét ngữ cảnh toàn đoạn. Dùng nguồn thủ công cho các mã có hình thức trùng nhau.
@@ -67,31 +69,49 @@ SHA-256 của tệp đã thử là B83D49308336F12CA46D06287D8DB6E2CDC7A725D9A9D
 
 | Phép đo | 1.4.0 | 1.5.0 |
 | --- | --- | --- |
-| 9.868 từ thông dụng, số từ hỏng | 1.539 | 14 |
-| 46.691 từ, số từ hỏng | 8.151 | 239 |
-| 9.868 từ, ra một từ tiếng Việt có thật | 540 | 205 |
-| Khoảng 1.550 lỗi gõ tiếng Việt mô phỏng, sửa đúng | 1.094 | 1.095 |
-| Cùng phép thử, ra từ khác | 329 | 86 |
+| 9.868 từ thông dụng, số từ hỏng | 1.539 | 21 |
+| 46.691 từ, số từ hỏng | 8.151 | 196 |
+| 9.868 từ, ra một từ tiếng Việt có thật | 540 | 207 |
 
-`dist/Tests.exe Lexicon <Viet74K.txt> <scowl/final>` tạo lại `src/english.txt` từ SCOWL 2020.12.07.
+`dist/Tests.exe Lexicon <scowl/final>` tạo lại `src/english.txt` từ SCOWL 2020.12.07, từ và tên riêng tới cỡ 50.
+
+## Sửa chính tả, đo bằng lỗi người thật gõ, ngày 23/12/2026
+
+`dist/Tests.exe Spelling <Viet74K.txt> <cặp.tsv>` gõ lại từng từ sai (kèm từ đứng trước) rồi dấu cách. Mỗi dòng của tệp cặp gồm từ sai, từ đúng, số lần, từ đứng trước. Hai bộ lỗi chỉ dùng để đo, không nằm trong kho:
+
+- [VSEC](https://arxiv.org/abs/2111.00640), 8.967 câu có lỗi do người viết thật, lấy từ [bản đã căn cặp](https://github.com/hongphat13/Vietnamese_Spelling_Correction).
+- [6.000 câu báo chí](https://github.com/tranhamduong/Vietnamese-Spelling-Correction-testset) có lỗi chèn tự động, gồm nhiều teencode (`nkà`, `tkành`) mà bộ gõ cố ý giữ.
+
+| 2.513 lỗi VSEC mà chữ sai không phải là từ | Trước D-014 | Sau D-014 |
+| --- | --- | --- |
+| Ra đúng từ | 26% | 72,9% |
+| Trả lại phím gốc | 10% | 2,2% |
+| Để nguyên chữ sai | 59% | 16,5% |
+| Ra một từ khác, cũng sai | 4% | 8,4% |
+
+Phần để nguyên chủ yếu là từ gõ không dấu. Ngoài ra VSEC có 7.308 lỗi mà chữ sai lại là một từ có thật (`dung` thay cho `dùng`): bộ gõ không sửa loại này vì phải hiểu cả câu.
+
+Hệ số trong `Spelling.cs` khớp bằng `dist/Tests.exe Tune <Viet74K> <en_50k> <văn bản> <cặp...>` với biến môi trường `XT_FIT=1`, trên một nửa dữ liệu. Ở nửa còn lại, 75% lỗi VSEC ra đúng; 1,4% từ nước ngoài không có trong danh sách bị đổi; 3,2% âm tiết của Viet74K bị đổi, phần lớn là lỗi gõ nằm sẵn trong Viet74K (`đườn`, `nược`).
+
+`dist/Tests.exe Syllables <văn bản Wikipedia> <vi_50k.txt> <mục từ Wiktionary> 4` tạo lại `src/syllables.txt`: 7.627 âm tiết, 75.219 cặp. `dist/Tests.exe Speed <cặp.tsv>`: mỗi từ chậm nhất 2,4 ms trong móc bàn phím, danh sách chiếm 6,2 MB bộ nhớ.
 
 ## Gõ mọi âm tiết và văn bản thật ngày 23/12/2026
 
-- `Tests.exe Exhaustive <tần suất tiếng Việt> <tần suất tiếng Anh>` sinh 16.799 âm tiết theo quy tắc chính tả (viết lại độc lập với bộ gõ), mỗi âm tiết gõ theo tối đa 9 thứ tự đặt dấu, tổng 89.177 chuỗi phím. Chuỗi không ra đúng âm tiết đều là từ tiếng Anh cố ý giữ, chủ yếu là từ hiếm bên tiếng Việt (`days`, `room`, `test`), và `gieesu` = giêsu.
+- `Tests.exe Exhaustive <tần suất tiếng Việt> <tần suất tiếng Anh>` sinh 16.799 âm tiết theo quy tắc chính tả (viết lại độc lập với bộ gõ), mỗi âm tiết gõ theo tối đa 9 thứ tự đặt dấu, tổng 89.177 chuỗi phím. Với âm tiết có nghĩa, chuỗi không ra đúng chỉ là từ tiếng Anh cố ý giữ (`days`, `room`, `test`). Âm tiết đúng cấu trúc nhưng không có trong từ điển được sửa về từ gần nhất.
 - `Tests.exe Text <tệp>` gõ lại nguyên văn bản ba lượt: thường, viết hoa đầu câu, đổi ngẫu nhiên thứ tự đặt dấu. Kết quả ở dist/text-*.tsv.
 - `Tests.exe Fuzz <số phiên> <hạt giống>` gõ ngẫu nhiên có Backspace, F9, ngoặc, chữ số, bốn bảng mã. Điều kiện: chữ đứng trước từ đang gõ không đổi, Backspace bớt đúng một chữ. 240.000 phiên không vi phạm. Với VNI và Unicode tổ hợp, một chữ gồm hai ký tự nên sau ngoặc hoặc Enter, Backspace của ứng dụng có thể chỉ xóa dấu.
 
 | Văn bản | Số từ | Khác bản gốc | Khác chữ hoa thường |
 | --- | --- | --- | --- |
-| 6 bài Wikipedia tiếng Việt | 44.584 | 45, là tên nước ngoài, lỗi chính tả có sẵn trong bài và từ trùng tiếng Anh | 3 |
-| 4 bài Wikipedia tiếng Anh | 28.016 | 180 | 14 |
-| Alice in Wonderland | 30.482 | 186 | 28 |
+| 6 bài Wikipedia tiếng Việt | 44.584 | 40, là tên nước ngoài, lỗi chính tả có sẵn trong bài và từ trùng tiếng Anh | 3 |
+| 4 bài Wikipedia tiếng Anh | 28.016 | 174 | 14 |
+| Alice in Wonderland | 30.482 | 244 | 28 |
 
 ## Kiểm tra móc bàn phím ngày 23/12/2026
 
 Các lệnh sau bật móc thật, gõ vào cửa sổ do chính chúng mở và dừng khi cửa sổ mất tiêu điểm. Không dùng máy trong lúc chạy.
 
-- `dist/Tests.exe LiveHook` đạt 61/61: TextBox và RichTextBox với dấu cách, Enter, ngoặc, chữ số, địa chỉ email, Backspace, Caps Lock, cùng một TextBox tự hoàn thành. Tắt phần xử lý gợi ý thì phép thử cuối ra "tieếng", đúng lỗi cũ.
+- `dist/Tests.exe LiveHook` đạt 61/61 ở commit `2eb4080`, chưa chạy lại sau D-014: TextBox và RichTextBox với dấu cách, Enter, ngoặc, chữ số, địa chỉ email, Backspace, Caps Lock, cùng một TextBox tự hoàn thành. Tắt phần xử lý gợi ý thì phép thử cuối ra "tieếng", đúng lỗi cũ.
 - `dist/Tests.exe LiveOmnibox <chrome.exe hoặc msedge.exe>` đạt 11/11 trên Chrome và Edge với hồ sơ tạm.
 - `dist/Tests.exe Soak 9000 1` lặp riêng lời gọi lấy ô đang có tiêu điểm và cho thấy bộ nhớ native tăng dần.
 

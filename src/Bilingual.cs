@@ -259,7 +259,7 @@ namespace XTyping
         }
         string Result()
         {
-            string best = plain || engine.Ambiguous(raw, out bool late) && context.Reads(raw, late, raised) ? raw : engine.Choose(raw);
+            string best = plain || engine.Ambiguous(raw, out bool late) && context.Reads(raw, late) ? raw : engine.Choose(raw);
             return !alternate ? best : best == raw ? Telex.Compose(raw, engine.Modern) : raw;
         }
         Edit Update()
@@ -332,28 +332,31 @@ namespace XTyping
         }
         // A separator finished the word. A non-null edit already contains the
         // separator, so the caller must not send the original key as well.
-        // The keys as typed when the word on screen is not Vietnamese. Never a guess:
-        // used where the user cannot see or take back a correction (Enter, Terminal).
-        public Edit Settle(char next = '\0')
+        // The keys as typed when the word on screen is not Vietnamese. This cannot be taken
+        // back (Enter, a bracket), so a guess must be surer, and a Terminal gets none.
+        public Edit Settle(char next = '\0', bool guess = false)
         {
-            Edit changes = Active && !alternate && verbatim &&
-                (recased || engine.Correct(raw) == raw || next == '\'' && Bilingual.Contracted(raw))
-                ? Edit.Between(shown, Legacy.Encode(raw, alphabet)) : null;
+            string fix = !Active || alternate || !verbatim ? null : recased || next == '\'' && Bilingual.Contracted(raw) ? raw : Fix(Careful);
+            if (fix != raw && (!guess || resumed || next == '\'')) fix = null;
+            Edit changes = fix == null ? null : Edit.Between(shown, Legacy.Encode(fix, alphabet));
             // A bracket or an apostrophe does not end the sentence.
             Context sentence = context.Copy();
-            if (Active) sentence.Add(raw, changes != null ? raw : screen);
+            if (Active) sentence.Add(raw, fix ?? screen);
             Reset();
             context = sentence;
             return changes;
         }
-        public Edit Commit(char separator)
+        const double Careful = 8;
+        string Fix(double margin) => engine.Correct(raw, context.Previous, !raised, margin + context.English);
+        // plain: an address bar or code, where a full stop is rarely the end of a sentence.
+        public Edit Commit(char separator, bool plain = false)
         {
-            Edit changes = Finish(separator);
+            Edit changes = Finish(separator, plain);
             // Applications turn :D and ;) into pictures, so nothing is certain before them.
             if (separator == ':' || separator == ';') past.Clear();
             return changes;
         }
-        Edit Finish(char separator)
+        Edit Finish(char separator, bool plain)
         {
             if (passthrough) { Reset(); return null; }
             if (!Active)
@@ -367,11 +370,11 @@ namespace XTyping
                 }
                 return null;
             }
-            // A full stop may sit inside an address, and a reopened word was edited on
-            // purpose: only the typed keys may come back there, never a guess.
+            // A reopened word was edited on purpose: only the typed keys may come back there.
+            // A full stop may sit inside an address, so a guess must be surer.
             Context earlier = context.Copy();
-            string fix = alternate || plain || !verbatim ? null : engine.Correct(raw);
-            if (fix == null || (fix != raw && (resumed || separator == '.')))
+            string fix = alternate || this.plain || !verbatim ? null : Fix(separator == '.' ? Careful : 0);
+            if (fix == null || (fix != raw && (resumed || plain && separator == '.')))
             {
                 context.Add(raw, screen);
                 if (recased)

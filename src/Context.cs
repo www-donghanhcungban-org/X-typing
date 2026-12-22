@@ -14,8 +14,6 @@ namespace XTyping
             "the and are was were that what have had will would with from they you your she we which when where who why does " +
             "not but could should their our my be by it's don't about into than then some any all because being i'm " +
             "i'll we're you're he's she's isn aren doesn didn wasn weren couldn wouldn shouldn");
-        // With a capital these begin an English sentence far more often than Hơ, Ì, Ò, Nơ, Í, Hí or Sê.
-        static readonly HashSet<string> Openers = new HashSet<string> { "How", "If", "Of", "Now", "Is", "His", "See" };
         // English after an English word: function words and names of products whose Vietnamese twin
         // (ò, ì, í, nơ, hơ, hí, ú, há, sê, sên, dóc, bõ, ải) hardly ever follows one. A food or a
         // thing does not belong here: ship cháo, phone bể.
@@ -33,6 +31,10 @@ namespace XTyping
             english = false;
             previous = "";
         }
+        // The word before this one, and how much the line reads as English so far: how much surer
+        // a Vietnamese correction must be.
+        public string Previous => previous.ToLowerInvariant();
+        public double English => glue > 0 ? 20 : english ? 6 : 0;
         public Context Copy() => (Context)MemberwiseClone();
 
         // Call when a word is finished, with its keys and with the text it became.
@@ -43,7 +45,8 @@ namespace XTyping
             if (Glue.Contains(shown)) glue++;
             // "to", "in" and "can" exist in both languages and say nothing.
             // Vietnamese chat drops vowels: ko, dc, trc, bn are not English.
-            english = ascii && shown.Length > 1 && (shown != keys || Bilingual.IsForeign(shown) ||
+            // XIX, HDMI and PVC stand in Vietnamese sentences just as often.
+            english = ascii && shown.Length > 1 && shown.Any(char.IsLower) && (shown != keys || Bilingual.IsForeign(shown) ||
                 Bilingual.Shared.Contains(shown) || (shown.Length > 2 && shown.Any(Telex.IsVowel) && !Telex.Valid(shown)));
             distance = english || Glue.Contains(shown) ? 0 : distance + 1;
             if (distance > 5) Forget();
@@ -52,11 +55,11 @@ namespace XTyping
 
         // Whether keys that also spell a Vietnamese word are the English one here.
         // late: they put a mark later than usual (there for thể, these for thế).
-        // raised: the capital was added here, so it proves nothing about the sentence.
-        public bool Reads(string keys, bool late, bool raised)
+        // With Vietnamese on, Vietnamese wins until the words before say otherwise.
+        public bool Reads(string keys, bool late)
         {
             if (Pairs.Contains(previous + "+" + keys)) return true;
-            if (Weak.Contains(keys)) return glue > 0 || english || (!raised && Openers.Contains(keys));
+            if (Weak.Contains(keys)) return glue > 0 || english;
             return glue > 1 || (glue > 0 && (late || Soft.Contains(keys)));
         }
     }

@@ -728,10 +728,10 @@ namespace XTyping
             else if (typed != '\0' && !c.Terminal && " ,.;:!?".IndexOf(typed) >= 0)
             {
                 // The edit already ends with the separator.
-                edit = session.Commit(typed);
+                edit = session.Commit(typed, c.Plain);
                 return edit != null && Emit(edit, c);
             }
-            else if (EndsWord(vk)) edit = session.Settle(typed);
+            else if (EndsWord(vk)) edit = session.Settle(typed, !c.Terminal && !c.Plain);
             else { session.End(); return false; }
             // Send the key again after the text, so that it cannot arrive first.
             return edit != null && (edit.Remove > 0 || edit.Insert.Length > 0) && Emit(edit, c) && Press(vk,scan,extended);

@@ -157,7 +157,7 @@ namespace XTyping
                     if (result == word) continue;
                     totals[order.Key][1]++;
                     double f = Of(vi, word);
-                    if (f > 0) totals[order.Key][2]++;
+                    if (Lexicon.Means(word)) totals[order.Key][2]++;
                     report.Add(order.Key + "\t" + word + "\t" + order.Value + "\t" + result + "\t" + f.ToString("0.0") + "\t" + Of(en, order.Value).ToString("0.0"));
                 }
             }
@@ -176,7 +176,7 @@ namespace XTyping
             }
             File.WriteAllLines("dist/exhaustive.tsv", report, Encoding.UTF8);
             Console.WriteLine($"{words.Count} syllables, {invalid} rejected, {typed} key sequences, {cased} wrong capitals or modern placement");
-            foreach (var kv in totals) Console.WriteLine($"  {kv.Key,-22} {kv.Value[0],6} typed {kv.Value[1],5} wrong {kv.Value[2],5} of them in the frequency list");
+            foreach (var kv in totals) Console.WriteLine($"  {kv.Key,-22} {kv.Value[0],6} typed {kv.Value[1],5} wrong {kv.Value[2],5} of them in the dictionary");
             Real(vi);
             Fuzz(20000, 7);
         }

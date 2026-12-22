@@ -85,31 +85,39 @@ namespace XTyping
         }
 
         // Writes src/english.txt from the SCOWL "final" folder. Words that Telex leaves
-        // alone are dropped; words that become a word in the Vietnamese list get "=".
-        static void Lexicon(string path, string scowl)
+        // alone are dropped; words that become a word of src/syllables.txt get "=".
+        // Rare English words that would hide a very common Vietnamese one typed without its tone
+        // (một, về, tốt, hộp), and "as" typed on purpose.
+        static readonly HashSet<string> Hidden = Telex.Words("moot veer toot lees seep hoop hoops coot leech soot lawns ass");
+        static void EnglishList(string scowl)
         {
-            var vietnamese = new HashSet<string>(File.ReadLines(path).SelectMany(line =>
-                Regex.Matches(line.Normalize().ToLowerInvariant(), @"\p{L}+").Cast<Match>().Select(m => m.Value)));
-            vietnamese.UnionWith(Bilingual.Known);
-            // Real words the list lacks: đảo Síp, a pin, and "ỏ" as an exclamation stays English (or).
+            var vietnamese = new HashSet<string>(Bilingual.Known);
+            // Real words the list lacks: đảo Síp, a pin.
             vietnamese.UnionWith(new[] { "síp", "pín", "hím" });
             var words = new SortedSet<string>(StringComparer.Ordinal);
-            foreach (string set in new[] { "english", "american", "british" })
-                foreach (string size in new[] { "10", "20", "35" })
-                    foreach (string line in File.ReadLines(Path.Combine(scowl, set + "-words." + size), Encoding.GetEncoding(28591)))
-                        if (Regex.IsMatch(line, "^[a-z]{2,24}$") && Telex.Compose(line) != line)
-                            // Two different tones with letters between them (charts, meters): never one syllable.
-                            words.Add((!Regex.IsMatch(line, "[aeiouy][a-z]*([sfrxj])[^sfrxj]+(?!\\1)[sfrxj]$") && (vietnamese.Contains(Telex.Compose(line)) || vietnamese.Contains(Telex.Compose(line,true))) ? "=" : "") + line);
-            string notice = "# English words that Telex changes. Written by: Tests.exe Lexicon <Viet74K.txt> <scowl/final>\n" +
+            foreach (string file in Directory.GetFiles(scowl))
+            {
+                // Names (upper, proper-names) and words, up to size 50.
+                Match name = Regex.Match(Path.GetFileName(file), @"^(english|american|british)-(words|upper|proper-names)\.(\d+)$");
+                if (!name.Success || int.Parse(name.Groups[3].Value) > 50) continue;
+                foreach (string line in File.ReadLines(file, Encoding.GetEncoding(28591)))
+                {
+                    string word = line.ToLowerInvariant();
+                    if (!Regex.IsMatch(word, "^[a-z]{2,24}$") || Hidden.Contains(word) || line.Skip(1).Any(char.IsUpper) || Telex.Compose(word) == word) continue;
+                    // Two different tones with letters between them (charts, meters): never one syllable.
+                    words.Add((!Regex.IsMatch(word, "[aeiouy][a-z]*([sfrxj])[^sfrxj]+(?!\\1)[sfrxj]$") && vietnamese.Contains(Telex.Compose(word)) ? "=" : "") + word);
+                }
+            }
+            string notice = "# English words and names that Telex changes. Written by: Tests.exe Lexicon <scowl/final>\n" +
                 "# \"=\" marks a word whose Telex reading is also a real Vietnamese word.\n" +
-                "# From SCOWL 2020.12.07, sizes 10 to 35, http://wordlist.aspell.net. Copyright 2000-2018 by Kevin Atkinson.\n" +
+                "# From SCOWL 2020.12.07, sizes 10 to 50, http://wordlist.aspell.net. Copyright 2000-2018 by Kevin Atkinson.\n" +
                 "# Permission to use, copy, modify, distribute and sell these word lists, the associated scripts, the output\n" +
                 "# created from the scripts, and its documentation for any purpose is hereby granted without fee, provided\n" +
                 "# that the above copyright notice appears in all copies and that both that copyright notice and this\n" +
                 "# permission notice appear in supporting documentation. Kevin Atkinson makes no representations about the\n" +
                 "# suitability of this array for any purpose. It is provided \"as is\" without express or implied warranty.\n";
             File.WriteAllText("src/english.txt", notice + string.Join("\n", words) + "\n", new UTF8Encoding(false));
-            Console.WriteLine($"{words.Count} words, {words.Count(w => w[0] == '=')} shared");
+            Console.WriteLine($"{words.Count} words, {words.Count(w => w[0] == '=')} shared, {new FileInfo("src/english.txt").Length} bytes");
         }
 
         static void Corpus(string path, string english = null)

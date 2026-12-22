@@ -146,12 +146,25 @@ namespace XTyping
             foreach (string pair in "tesst=test fasst=fast lessson=lesson hass=has thiss=this forr=for boxx=box neww=new ass=as".Split(' '))
                 Eq(Type(new Session(b), "", pair.Split('=')[0] + " "), pair.Split('=')[1] + " ", "cancelled " + pair);
             // Vietnamese that is not a plain syllable is not English either.
-            foreach (string pair in ("rooti=rôti aloo=alô bets=bét baloo=balô ootoo=ôtô kroong=krông HDDQT=HĐQT QDD=QĐ hdd=hđ hddd=hdd aa=â aw=ă bieet=biêt " +
-                "dduowc=đươc leeen=lên dddang=đang dddeens=đến thuwwong=thương hocjj=học thuwwowng=thương chaoff=chào tieengss=tiếng dduowfg=đườg zaajy=zậy kuwng=kưng kiloomets=kilômét Gieesu=Giêsu Rooma=Rôma howng=hơng ahf=àh uwhf=ừh dzoo=dzô eengx=ễng").Split(' '))
+            foreach (string pair in ("rooti=rôti aloo=alô bets=bét baloo=balô ootoo=ôtô kroong=krông HDDQT=HĐQT QDD=QĐ hdd=hđ hddd=hdd aa=â aw=ă bieet=biết " +
+                "dduowc=được leeen=lên dddang=đang dddeens=đến thuwwong=thương hocjj=học thuwwowng=thương chaoff=chào tieengss=tiếng dduowfg=đường DDUWOWFG=ĐƯỜNG ngieepj=nghiệp nghanhf=ngành cees=kế trieenx=triển chooir=chổi nhuwngr=những khoong=không zaajy=zậy kuwng=kưng kiloomets=kilômét Gieesu=Giêsu Rooma=Rôma howng=hơng ahf=àh uwhf=ừh dzoo=dzô eengx=ễng").Split(' '))
                 Eq(Type(new Session(b), "", pair.Split('=')[0] + " "), pair.Split('=')[1] + " ", "Vietnamese " + pair);
             foreach (string word in "píc thíng lơng kíng bêc cong".Normalize().Split(' '))
                 Eq(Telex.Valid(word), word == "cong", "rhyme " + word);
-            // Enter, brackets and a Terminal: only the typed keys come back, never a guess.
+            Eq(Type(new Session(b), "", "thees kyr XIX, phaanf IX. moot hoop toot "), "thế kỷ XIX, phần IX. một hộp tốt ", "numerals and hidden words");
+            // Names are left alone; the same letters in small ones are a misspelling.
+            Eq(Type(new Session(b), "", "anh Hieeur "), "anh Hiểu ", "a name");
+            // A word that means something is never replaced, however rare it is.
+            foreach (string word in Bilingual.Known)
+            {
+                string fix = b.Correct(KeysFor(word));
+                if (fix != null && fix != KeysFor(word)) Eq(fix, word, "a real word");
+            }
+            // The keyboard hook waits for this.
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 40; i++) b.Correct("nghhieenngqwrtpsdghkl".Substring(0, 8 + i % 13), "công");
+            Eq(watch.ElapsedMilliseconds < 2000, true, "correction is quick " + watch.ElapsedMilliseconds / 40.0 + " ms");
+            // A Terminal: only the typed keys come back, never a guess.
             foreach (string pair in "kool=kool worldwide=worldwide tooii=tôii tieengs=tiếng for=for reets=rết".Split(' '))
             {
                 var session = new Session(b);
@@ -168,7 +181,15 @@ namespace XTyping
                 Eq(settled == null ? screen : Apply(screen, settled), pair.Split('=')[1], "before an apostrophe " + pair);
             }
             Eq(Type(new Session(b), "", "kool."), "kool.", "restore before a full stop");
-            Eq(Type(new Session(b), "", "tooii."), "tôii.", "no guess before a full stop");
+            Eq(Type(new Session(b), "", "tooii. dduowfg. nghanhf."), "tôi. đường. ngành.", "a sure guess before a full stop");
+            // Enter and brackets cannot be taken back, so only a sure guess is made.
+            foreach (string pair in "dduowfg=đường ngieepj=nghiệp kool=kool kuwng=kưng".Split(' '))
+            {
+                var session = new Session(b);
+                string screen = Type(session, "", pair.Split('=')[0]);
+                Edit settled = session.Settle('\0', true);
+                Eq(settled == null ? screen : Apply(screen, settled), pair.Split('=')[1], "sure guess " + pair);
+            }
             Eq(Type(new Session(b), "", "form \bs "), "forms ", "a reopened English word stays English");
             Eq(Type(new Session(b), "", "world \bs "), "worlds ", "a reopened English word can grow");
             b.AutoCorrect = false;
@@ -193,6 +214,8 @@ namespace XTyping
             // The English list never takes the usual keys of a common Vietnamese word.
             var foreign = new System.Collections.Generic.HashSet<string>(Bilingual.Known.Select(KeysFor));
             foreign.IntersectWith(Bilingual.Foreign);
+            // In Vietnamese text the English word is the usual one: gas, not gá.
+            foreign.ExceptWith("or days sons gas room down gown town pos dawn tens er boom choir loans per queens ops ex".Split(' '));
             Eq(string.Join(" ", foreign),"","listed Vietnamese words");
             Eq(Bilingual.Foreign.Count > 20000 && Bilingual.Shared.Count > 200,true,"English list is embedded");
             English(b);
@@ -239,7 +262,7 @@ namespace XTyping
                 Eq(Type(new Session(b), "", c[0]), c[1], "reopen " + c[0].Replace("\b", "<"));
             foreach (string[] c in new[] {
                 new[] { "2\bddi", "đi" }, new[] { "cos 1\bddi hocj ", "có đi học " },
-                new[] { "zaajy ", "zậy " }, new[] { "kuwng ", "kưng " }, new[] { "dduowfg ", "đườg " },
+                new[] { "zaajy ", "zậy " }, new[] { "kuwng ", "kưng " }, new[] { "dduowfg ", "đường " },
                 new[] { "for \b", "for" }, new[] { "hoafn \b\bz", "hoa" },
                 new[] { "hoafn \b\bs", "hóa" },new[] { "chao :D \b\b\b\bf", "chaof" } })
                 Eq(Type(new Session(b), "", c[0]), c[1], "review " + c[0].Replace("\b", "<"));
@@ -295,7 +318,7 @@ namespace XTyping
                 new[] { "ship chaos. ko beer, dc chaos", "Ship cháo. Ko bể, dc cháo" }, new[] { "iphone beer kinhs", "Iphone bể kính" },
                 new[] { "order chaos longf", "Order cháo lòng" }, new[] { "container cans qua", "Container cán qua" }, new[] { "ko rest", "Ko rét" },
                 new[] { "photo nest chuwx", "Photo nét chữ" }, new[] { "cafe beer cas", "Cafe bể cá" }, new[] { "'chaos' 'teen'", "'Cháo' 'tên'" },
-                new[] { "of ddi dduwowcj roofi", "Ò đi được rồi" }, new[] { "is owis", "Í ới" }, new[] { "Of all things", "Of all things" },
+                new[] { "of ddi dduwowcj roofi", "Ò đi được rồi" }, new[] { "is owis", "Í ới" }, new[] { "the best of all things", "The best of all things" }, new[] { "google bieet dduowfg ddi", "Google biết đường đi" },
                 new[] { "Songs\bg", "Sóng" }, new[] { "Soong\bng", "Sônng" }, new[] { "Gaps\bn", "Gán" }, new[] { "songs\bg", "Sóng" },
                 new[] { "nam123@gmail.com", "nam123@gmail.com" }, new[] { "ok \b\b\bchaos", "Cháo" }, new[] { "the \b hangs", "The háng" },
                 new[] { "gawpj bs. nam", "Gặp bs. nam" }, new[] { "dDEPJ", "đẸP" } })
@@ -578,8 +601,12 @@ namespace XTyping
             if (args.Length == 3 && args[0] == "Soak") { WindowsInput.Soak(int.Parse(args[1]),int.Parse(args[2])); return 0; }
             if (args.Length == 3 && args[0] == "Fuzz") return Fuzz(int.Parse(args[1]),int.Parse(args[2])) == 0 ? 0 : 1;
             if (args.Length == 2 && args[0] == "Text") { Text(args[1]); return 0; }
+            if (args.Length == 5 && args[0] == "Syllables") { Syllables(args[1],args[2],args[3],int.Parse(args[4])); return 0; }
+            if (args.Length > 4 && args[0] == "Tune") { Tune(args[1],args[2],args[3],args.Skip(4)); return 0; }
+            if (args.Length == 2 && args[0] == "Speed") { Speed(args[1]); return 0; }
+            if (args.Length > 2 && args[0] == "Spelling") { Spelling(args[1],args.Skip(2)); return 0; }
             if (args.Length == 3 && args[0] == "Exhaustive") { Exhaustive(args[1],args[2]); return 0; }
-            if (args.Length == 3 && args[0] == "Lexicon") { Lexicon(args[1],args[2]); return 0; }
+            if (args.Length == 2 && args[0] == "Lexicon") { EnglishList(args[1]); return 0; }
             if (args.Length > 1 && args[0] == "Corpus") { Corpus(args[1],args.Length > 2 ? args[2] : null); return 0; }
             Eq(MainWindow.ShouldHide(CloseReason.WindowsShutDown,true,false),false,"allow Windows shutdown");
             Eq(MainWindow.ShouldHide(CloseReason.ApplicationExitCall,true,false),false,"allow application exit");

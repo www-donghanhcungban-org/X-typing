@@ -53,7 +53,7 @@ namespace XTyping
             if (e.KeyCode == Keys.Enter && !e.Control && !e.Alt && !ReadOnly && engine.Vietnamese &&
                 SelectionLength == 0 && SelectionStart == expectedCaret)
             {
-                Edit settled = session.Settle();
+                Edit settled = session.Settle('\0', true);
                 if (settled != null) Change(settled);
             }
             if (e.Control || e.Alt || e.KeyCode == Keys.Delete ||
@@ -104,7 +104,7 @@ namespace XTyping
                 else if (" ,.;:!?".IndexOf(key) >= 0) edit = session.Commit(key);
                 else
                 {
-                    edit = session.Settle(key);
+                    edit = session.Settle(key, true);
                     // Tab is left to the control.
                     if (edit != null && char.IsControl(key)) { Change(edit); Forget(); return false; }
                     if (edit != null) edit.Insert += key;

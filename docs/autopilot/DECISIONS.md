@@ -71,3 +71,17 @@
 - Chọn: Viết hoa bật sẵn có ngoại lệ, từ trùng xét từ đứng trước, Backspace xóa một chữ đang thấy
 - Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu viết hoa theo quy tắc chung; đo trên 44.584 từ tiếng Việt thật không từ nào bị ngữ cảnh đổi sai; Backspace theo chữ là hành vi quen thuộc và thống nhất với từ mở lại
 - Đường lùi: Đặt mặc định Capitals = false trong MainWindow.cs, bỏ Context.cs và lời gọi Reads trong Session.Result
+
+### D-013 · 2026-12-22T19:53:11+00:00 · Từ trùng cả tiếng Việt và tiếng Anh khi đang bật tiếng Việt
+
+- Phương án: (1) Tiếng Việt thắng; chỉ giữ tiếng Anh khi các từ trước là tiếng Anh hoặc nghĩa tiếng Anh gặp nhiều hơn trong văn bản tiếng Việt thật · (2) Đoán câu tiếng Anh từ chữ hoa đầu câu như bản trước
+- Chọn: Tiếng Việt thắng; chỉ giữ tiếng Anh khi các từ trước là tiếng Anh hoặc nghĩa tiếng Anh gặp nhiều hơn trong văn bản tiếng Việt thật
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu: tắt tiếng Việt thì ưu tiên tiếng Anh và ngược lại; tiêu chí dựa trên số đếm thay cho danh sách chọn tay
+- Đường lùi: Khôi phục Openers trong Context.cs và danh sách Chosen trong Foreign.cs
+
+### D-014 · 2026-12-22T19:53:12+00:00 · Sửa từ sai chính tả, kể cả âm tiết đúng cấu trúc nhưng không có nghĩa
+
+- Phương án: (1) Mô hình kênh nhiễu với bảng tần suất từ Wikipedia, Wiktionary, FrequencyWords (CC BY-SA 4.0), hệ số khớp trên lỗi thật VSEC · (2) Giữ quy tắc cũ: danh sách 795 âm tiết tự soạn, chỉ sửa âm tiết sai cấu trúc · (3) Nhúng mô hình ngôn ngữ nơ-ron
+- Chọn: Mô hình kênh nhiễu với bảng tần suất từ Wikipedia, Wiktionary, FrequencyWords (CC BY-SA 4.0), hệ số khớp trên lỗi thật VSEC
+- Lý do (tiêu chí chất lượng cuối): Lỗi thật ra đúng tăng từ 26% lên 73%, từ có nghĩa không bị đổi, 2,4 ms mỗi từ, giấy phép cho phân phối; mô hình nơ-ron quá nặng cho móc bàn phím
+- Đường lùi: Xóa Spelling.cs, Lexicon.cs, syllables.txt và tham số resource trong hai tệp build; khôi phục Correction.cs ở beac575
