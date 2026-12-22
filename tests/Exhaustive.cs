@@ -98,6 +98,8 @@ namespace XTyping
                 result["tone then marks last"] = Join(i => "") + tone + late;
                 result["marks after vowels"] = Join(i => (i == end - 1 ? late : "")) + tone;
             }
+            if (horned && end < n || horned && n - word.IndexOf('ư') > 2)
+                result["w after u only"] = Join(i => letters[i] == "o" && marks[i] == "w" ? "" : marks[i]) + tone;
             if (horned) result["one w"] = Join(i => letters[i] == "u" && marks[i] == "w" ? "" : marks[i]) + tone;
             return result;
         }

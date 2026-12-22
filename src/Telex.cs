@@ -266,6 +266,9 @@ namespace XTyping
             int pair = bare.IndexOf("uơ", StringComparison.Ordinal);
             if (pair >= 0 && pair + 2 < bare.Length && !(pair == 1 && bare[0] == 'q'))
                 b[pair] = Like('ư', b[pair]);
+            // One w after the u is enough: nguwoif, dduwocj. "ưo" does not exist.
+            int half = bare.IndexOf("ưo", StringComparison.Ordinal);
+            if (half >= 0 && half + 2 < bare.Length) b[half + 1] = Like('ơ', b[half + 1]);
             // Closed uă (khuắng) contrasts with open ưa (chưa).
             if (bare.EndsWith("ưang", StringComparison.Ordinal) || bare.EndsWith("ưan", StringComparison.Ordinal))
             {

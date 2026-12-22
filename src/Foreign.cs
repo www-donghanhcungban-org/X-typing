@@ -53,7 +53,7 @@ namespace XTyping
             howto homepage hometown chinatown karma paris rosa morse beethoven
             wi moto motos oreo meme memes sos hex ajax trojan trojans porn porno homos er erm piss sis perm pisa poser moran norse dias nora dora cora
             lira kira paso pero tux tox nix pax sox rosen susi asif isa por
-            her here room rooms past harm lose loser losers laura lisa mama per chose lips dawn boom dust sons wars sins tits
+            her here room rooms past harm lose loser losers laura lisa mama per chose lips dawn boom dust sons wars sins
             mere choir tore tips gown gowns surf doris thats pets tens loans liars ops gas sense verse
             doesn wasn isn aren weren wouldn couldn shouldn didn hadn haven ain mustn needn");
 
@@ -63,7 +63,7 @@ namespace XTyping
         internal static readonly HashSet<string> Shared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // Abbreviations only when typed in capitals: VAR is not vả.
         static readonly HashSet<string> Capitalised = new HashSet<string> {
-            "VAR", "UPS", "US", "OS", "MOS", "MW", "KW", "GW", "IMF", "OIF", "VAST", "NIST", "GIS", "DOS", "FAST", "WHO", "LAS",
+            "VAR", "UPS", "US", "OS", "MOS", "MW", "KW", "GW", "IMF", "OIF", "VAST", "NIST", "GIS", "DOS", "FAST", "WHO",
             "AFF", "SARS", "ARN", "ASAP", "ORM" };
         internal static bool IsForeign(string raw) => Foreign.Contains(raw) || Capitalised.Contains(raw) || Unit(raw);
         // iOS, kW, eSIM: one small letter and then only capitals.

@@ -19,6 +19,7 @@ namespace XTyping
 
         static readonly string Samples = @"
             cuuws=cứu cuusw=cứu huuwx=hữu guiwr=gửi nguirw=ngửi muuw=mưu uuw=ưu cuuwf=cừu luuwj=lựu tuuwr=tửu uiw=ưi
+            nguwoif=người dduwocj=được thuwong=thương truwocs=trước nuwocs=nước ruwouj=rượu
             var=vả vaats=vất trans=trán quest=quét hasn=hán mono=môn ups=úp VAR=VAR UPS=UPS giee=giê loengr=loẻng oecs=oéc
             two=two Two=Two TWO=TWO tooi=tôi toio=tôi Tooi=Tôi TOOI=TÔI
             chaof=chào oof=ồ xin=xin banj=bạn nguwowif=người nguowif=người nguoifw=người
@@ -146,7 +147,7 @@ namespace XTyping
                 Eq(Type(new Session(b), "", pair.Split('=')[0] + " "), pair.Split('=')[1] + " ", "cancelled " + pair);
             // Vietnamese that is not a plain syllable is not English either.
             foreach (string pair in ("rooti=rôti aloo=alô bets=bét baloo=balô ootoo=ôtô kroong=krông HDDQT=HĐQT QDD=QĐ hdd=hđ hddd=hdd aa=â aw=ă bieet=biêt " +
-                "dduowc=đươc leeen=lên hocjj=học thuwwowng=thương chaoff=chào tieengss=tiếng dduowfg=đườg zaajy=zậy kuwng=kưng kiloomets=kilômét Gieesu=Giêsu Rooma=Rôma howng=hơng ahf=àh uwhf=ừh dzoo=dzô eengx=ễng").Split(' '))
+                "dduowc=đươc leeen=lên dddang=đang dddeens=đến thuwwong=thương hocjj=học thuwwowng=thương chaoff=chào tieengss=tiếng dduowfg=đườg zaajy=zậy kuwng=kưng kiloomets=kilômét Gieesu=Giêsu Rooma=Rôma howng=hơng ahf=àh uwhf=ừh dzoo=dzô eengx=ễng").Split(' '))
                 Eq(Type(new Session(b), "", pair.Split('=')[0] + " "), pair.Split('=')[1] + " ", "Vietnamese " + pair);
             foreach (string word in "píc thíng lơng kíng bêc cong".Normalize().Split(' '))
                 Eq(Telex.Valid(word), word == "cong", "rhyme " + word);

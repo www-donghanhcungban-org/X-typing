@@ -197,10 +197,10 @@ namespace XTyping
             // f, j and z never start a Vietnamese word: treat it as a name or foreign.
             if ("fjz".IndexOf(low[0]) >= 0) return null;
             if (Apart.IsMatch(low)) return null;
-            // tieengss, leeen and hocjj bounced; bass and carr are English doublings.
+            // tieengss, dddang and hocjj bounced; bass and carr are English doublings.
             bool escaped = Escaped(low);
             if (escaped && IsAscii(composed) &&
-                new[] { "ss", "rr", "ddd" }.Any(low.Contains)) return null;
+                new[] { "ss", "rr" }.Any(low.Contains)) return null;
             // s, r and x end many English syllables; ê, ư, đ or a tone typed with f or j do not.
             bool marked = Untone(composed).IndexOfAny("ăâêôơưđ".ToCharArray()) >= 0;
             bool evident = marked || (Untone(composed) != composed && low.IndexOfAny(new[] { 'f', 'j' }, 1) > 0);
