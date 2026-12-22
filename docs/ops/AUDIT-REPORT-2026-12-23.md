@@ -1,6 +1,6 @@
 # AUDIT-REPORT — X-Typing · 2026-12-23
 
-> Commit: `5bf244c` · Phạm vi: toàn bộ, phần rút gọn ghi trong sổ · Người quét: phiên chính · Xác minh đối kháng: hai lượt review độc lập, không ghi clean vì người viết cùng bậc
+> Commit: `c3a5053` · Phạm vi: toàn bộ, phần rút gọn ghi trong sổ · Người quét: phiên chính · Xác minh đối kháng: ba lượt review độc lập, không ghi clean vì người viết cùng bậc
 > `xt.py audit check docs/ops/AUDIT-STATUS.md` → exit 0
 
 Phần lớn lỗi được sửa ngay trong đợt quét, không tách riêng một đợt chỉ báo cáo. Lý do: chủ dự án yêu cầu sửa toàn bộ trong cùng phiên.
@@ -9,9 +9,9 @@ Phần lớn lỗi được sửa ngay trong đợt quét, không tách riêng m
 
 | Mức | Mở | Đã sửa | Chấp nhận | Bác bỏ |
 |---|---|---|---|---|
-| 🔴 | 0 | 4 | 0 | 0 |
-| 🟠 | 1 | 5 | 0 | 0 |
-| 🟢 | 4 | 1 | 3 | 0 |
+| 🔴 | 0 | 7 | 0 | 0 |
+| 🟠 | 1 | 6 | 0 | 0 |
+| 🟢 | 4 | 2 | 4 | 0 |
 
 Không còn 🔴 mở. AUD-PERF-001 còn mở vì cần dùng thật dài ngày mới đo được.
 
@@ -25,11 +25,11 @@ Số đo, cách chạy và nguồn dữ liệu ở docs/ENGINE.md.
 
 | Nhóm | Lệnh | Exit | Kết quả chính |
 |---|---|---|---|
-| TEST | `python3 build.py All` | 0 | 1750/1750 |
+| TEST | `python3 build.py All` | 0 | 1893/1893 |
 | CODE | `Tests.exe Exhaustive` | 0 | 16.799 âm tiết, 89.177 chuỗi phím |
 | CODE | `Tests.exe Fuzz 60000 <hạt giống>` bốn lần | 0 | 0 phiên vi phạm |
-| CODE | `Tests.exe Text` trên bốn tệp | 0 | tiếng Việt khác 45/44.584 từ |
-| TEST | `Tests.exe LiveHook` | 0 | 61/61 ở `2eb4080`; chưa chạy lại trên `5bf244c` |
+| CODE | `Tests.exe Text` trên bốn tệp | 0 | tiếng Việt khác 40/44.584 từ |
+| TEST | `Tests.exe LiveHook` | 0 | 61/61 ở `2eb4080`; chưa chạy lại trên `c3a5053` |
 | TEST | `Tests.exe LiveText` | chưa xong | bị ngắt vì máy đang có người dùng, xem AUD-TEST-002 |
 | TEST | `Tests.exe LiveOmnibox` Chrome, Edge | 0 | 11/11 mỗi trình duyệt, ở `2eb4080` |
 | CI | `xt.py ci-check` | 0 | 5 workflow |
@@ -40,7 +40,7 @@ Số đo, cách chạy và nguồn dữ liệu ở docs/ENGINE.md.
 ### AUD-CODE-001 🔴 Từ tiếng Anh bị biến dạng khi gõ xong
 
 - **Trạng thái:** đã sửa (ed810a5)
-- **Bằng chứng:** đo được: `Tests.exe Corpus` 1.4.0 hỏng 1.539/9.868 từ thông dụng; nay 14
+- **Bằng chứng:** đo được: `Tests.exe Corpus` 1.4.0 hỏng 1.539/9.868 từ thông dụng; nay 21
 - **Gate:** `python3 build.py All`
 
 ### AUD-CODE-002 🔴 Gõ w sau uu, ui ra từ khác: cuuws ra cứ, guiwr và nguiwr không ra gửi, ngửi
@@ -85,6 +85,30 @@ Số đo, cách chạy và nguồn dữ liệu ở docs/ENGINE.md.
 - **Bằng chứng:** đo được: `Songs`, Backspace, `g` ra SónG; phần sau Enter chỉ suy từ mã
 - **Gate:** `python3 build.py All`
 
+### AUD-CODE-012 🔴 Từ tiếng Việt thật mà từ điển thiếu bị đổi thành từ khác: khẽ khàng ra khẽ kháng, đậu phọng ra đậu phộng
+
+- **Trạng thái:** đã sửa (c3a5053)
+- **Bằng chứng:** đo được: review độc lập lần ba trên `1a62a07` gõ lại 58.843 cụm từ, 381 cụm bị đổi; nay 100 từ
+- **Gate:** `python3 build.py All` (danh sách Phrases)
+
+### AUD-CODE-013 🔴 47 từ tiếng Anh hiếm che từ tiếng Việt trùng phím: pits tông, xe cút kits
+
+- **Trạng thái:** đã sửa (c3a5053)
+- **Bằng chứng:** đo được: review độc lập lần ba
+- **Gate:** `python3 build.py All` (danh sách Phrases)
+
+### AUD-CODE-014 🔴 Sapa ra Sâp, WC ra ƯC, SATA ra SÂT
+
+- **Trạng thái:** đã sửa (c3a5053)
+- **Bằng chứng:** đo được: review độc lập lần ba
+- **Gate:** `python3 build.py All`
+
+### AUD-CODE-015 🟠 Tên riêng, tiếng lóng, foo và oxi bị đoán thành từ khác; Terminal giữ chữ hỏng maịd thay vì masjid
+
+- **Trạng thái:** đã sửa (c3a5053)
+- **Bằng chứng:** đo được: review độc lập lần ba
+- **Gate:** `python3 build.py All`
+
 ### AUD-PERF-001 🟠 UI Automation để lại bộ nhớ native mỗi lần hỏi ô đang nhập
 
 - **Trạng thái:** mở
@@ -99,7 +123,7 @@ Số đo, cách chạy và nguồn dữ liệu ở docs/ENGINE.md.
 
 ## 5. Kế hoạch sửa
 
-Quyết định D-011, D-012. Các mục đã sửa nằm trong một PR. AUD-PERF-001 đo sau khi phát hành.
+Quyết định D-011 đến D-014. Các mục đã sửa nằm trong một PR. AUD-PERF-001 đo sau khi phát hành.
 
 ## 6. Nợ 🟢 giữ lại
 
@@ -107,6 +131,7 @@ Quyết định D-011, D-012. Các mục đã sửa nằm trong một PR. AUD-PE
 |---|---|---|---|
 | AUD-CODE-008 | chủ dự án | 2027-06-30 | Từ mở đầu một câu tiếng Anh có thể đọc theo Telex: This ra Thí |
 | AUD-CODE-011 | chủ dự án | 2027-06-30 | Email có dấu chấm ở đầu dòng bị viết hoa: John.doe@ |
+| AUD-CODE-017 | chủ dự án | 2027-06-30 | gas, room, dawn vẫn thắng gá, rôm, dăn khi từ đứng trước không giúp phân biệt |
 | AUD-SEC-001 | chủ dự án | 2027-06-30 | Trang web tự chuyển tiêu điểm sang ô mật khẩu trong lúc máy để yên: phím w đầu tiên có thể thành ư |
 | AUD-SEC-002 | chủ dự án | chưa đặt | Chưa quét bí mật và lỗ hổng bằng công cụ chuyên dụng |
 | AUD-TEST-001 | chủ dự án | chưa đặt | Chưa thử 1.5.0 trong Word, Excel, Zalo, AutoCAD, Firefox, Windows Terminal |
