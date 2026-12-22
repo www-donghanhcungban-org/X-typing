@@ -143,6 +143,10 @@ namespace XTyping
             string composed = Telex.Compose(low, Modern);
             if (composed == low || Escaped(low) || Telex.Valid(composed) || Rank.ContainsKey(composed))
                 return null;
+            // Clearly Vietnamese keys with a slip, or chat spelling (zậy, kưng).
+            if (low.StartsWith("dd", StringComparison.Ordinal) || low.Contains("uow")) return null;
+            if ((low[0] == 'z' && Telex.Valid(Telex.Compose("v" + low.Substring(1), Modern))) ||
+                (low[0] == 'k' && Telex.Valid(Telex.Compose("c" + low.Substring(1), Modern)))) return null;
             bool toned = Telex.Forms.Any(forms => composed.Any(c => forms.IndexOf(c) > 0));
             bool horned = low.IndexOf('w') >= 0 && composed.IndexOfAny("ăơư".ToCharArray()) >= 0;
             return toned || horned ? raw : null;

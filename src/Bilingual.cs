@@ -44,6 +44,7 @@ namespace XTyping
             if (char.IsUpper(source[0])) return char.ToUpperInvariant(value[0]) + value.Substring(1);
             return value;
         }
+        public bool IsRule(string keys) => custom.ContainsKey(keys);
         public string Choose(string raw)
         {
             if (raw.Length == 0 || raw.Length > 24) return raw;
@@ -77,7 +78,9 @@ namespace XTyping
             // A literal oo (xoong) is typed as ooo, and a foreign word as itself.
             foreach (string raw in new[] { keys + tone,
                 Regex.Replace(keys.ToString(), "oo", "ooo", RegexOptions.IgnoreCase) + tone, word })
-                if (raw.Length <= 24 && Ascii.IsMatch(raw) && Choose(raw) == word) return raw;
+                // Either tone placement (hòa, hoà) counts as the same word.
+                if (raw.Length <= 24 && Ascii.IsMatch(raw) && (Choose(raw) == word ||
+                    !custom.ContainsKey(raw) && Telex.Compose(raw, !Modern) == word)) return raw;
             return null;
         }
         // Pasted text is read as Telex, word by word.
@@ -103,19 +106,20 @@ namespace XTyping
     {
         struct Past
         {
-            public string Raw, Shown;
+            public string Raw, Shown, Text; // Text is Shown in Unicode
             public Alphabet Code;
             public int Gap; // separators typed after the word
         }
         readonly Bilingual engine;
         readonly List<Past> past = new List<Past>();
-        string raw = "", shown = "";
+        string raw = "", shown = "", screen = ""; // screen is shown in Unicode
         bool alternate, passthrough, resumed;
         // The last automatic correction, so one Backspace can take it back.
         string typed, corrected;
         Alphabet alphabet;
         public Session(Bilingual engine) { this.engine = engine; }
         public bool Active => raw.Length > 0;
+        public bool Literally => passthrough;
         // Anything that may move the caret forgets the finished words too.
         public void Reset(bool literalUntilSpace = false)
         {
@@ -125,7 +129,7 @@ namespace XTyping
         }
         void Clear()
         {
-            raw = shown = "";
+            raw = shown = screen = "";
             alternate = resumed = false;
             typed = corrected = null;
         }
@@ -138,7 +142,7 @@ namespace XTyping
             if (result == word + next || !Telex.Valid(result)) return false;
             Reset();
             raw = keys;
-            shown = word;
+            shown = screen = word;
             alphabet = Alphabet.Unicode;
             resumed = true;
             return true;
@@ -153,6 +157,7 @@ namespace XTyping
             past.RemoveAt(past.Count - 1);
             raw = last.Raw;
             shown = last.Shown;
+            screen = last.Text;
             alphabet = last.Code;
             resumed = true;
         }
@@ -160,24 +165,29 @@ namespace XTyping
         // Null lets the application delete it itself.
         Edit EraseResumed()
         {
-            string visible = Result();
-            string target = visible.Substring(0, visible.Length - 1);
-            if (target.Length == 0) { Clear(); return null; }
-            string keys = engine.Spell(target);
-            if (keys == null) { Reset(); return null; }
+            string target = screen.Substring(0, screen.Length - 1);
             string next = Legacy.Encode(target, alphabet);
+            // One character may be two code units (VNI), so the key alone is not enough then.
             Edit changes = Edit.Between(shown, next);
-            raw = keys;
-            shown = next;
-            alternate = false;
+            string keys = target.Length == 0 ? null : engine.Spell(target);
+            if (target.Length == 0) Clear();
+            else if (keys == null) Reset();
+            else
+            {
+                raw = keys;
+                shown = next;
+                screen = target;
+                alternate = false;
+            }
             return changes.Remove == 1 && changes.Insert.Length == 0 ? null : changes;
         }
         void Remember(string keys, string word, string unicode)
         {
-            if (engine.Choose(keys) != unicode) keys = engine.Spell(unicode);
+            // A dictionary abbreviation must not come back over the word it became.
+            if (engine.IsRule(keys) || engine.Choose(keys) != unicode) keys = engine.Spell(unicode);
             if (keys == null) { past.Clear(); return; }
             if (past.Count == 16) past.RemoveAt(0);
-            past.Add(new Past { Raw = keys, Shown = word, Code = alphabet, Gap = 1 });
+            past.Add(new Past { Raw = keys, Shown = word, Text = unicode, Code = alphabet, Gap = 1 });
         }
         string Result()
         {
@@ -186,7 +196,8 @@ namespace XTyping
         }
         Edit Update()
         {
-            string next = Legacy.Encode(Result(), alphabet);
+            screen = Result();
+            string next = Legacy.Encode(screen, alphabet);
             Edit changes = Edit.Between(shown, next);
             shown = next;
             return changes;
@@ -216,6 +227,8 @@ namespace XTyping
                     Reset();
                     return undo;
                 }
+                // Erasing ends literal mode, as after a mistyped digit.
+                passthrough = false;
                 Reopen();
                 return null;
             }
@@ -263,6 +276,13 @@ namespace XTyping
         // separator, so the caller must not send the original key as well.
         public Edit Commit(char separator)
         {
+            Edit changes = Finish(separator);
+            // Applications turn :D and ;) into pictures, so nothing is certain before them.
+            if (separator == ':' || separator == ';') past.Clear();
+            return changes;
+        }
+        Edit Finish(char separator)
+        {
             if (passthrough) { Reset(); return null; }
             if (!Active)
             {
@@ -279,16 +299,21 @@ namespace XTyping
             string fix = alternate || resumed || separator == '.' ? null : engine.Correct(raw);
             if (fix == null)
             {
-                Remember(raw, shown, Result());
+                Remember(raw, shown, screen);
                 Clear();
                 return null;
             }
             string before = shown, word = Legacy.Encode(fix, alphabet), after = word + separator;
             Edit changes = Edit.Between(before, after);
+            // Raw keys given back are what the user typed: there is nothing to undo.
+            bool restored = fix == raw;
             Remember(raw, word, fix);
             Clear();
-            typed = before;
-            corrected = after;
+            if (!restored)
+            {
+                typed = before;
+                corrected = after;
+            }
             return changes;
         }
         public void End() => Reset();

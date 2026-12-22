@@ -4,7 +4,7 @@ Cập nhật ngày 22/12/2026. Nhánh feat/free-marking (đích: claude/phone-sh
 
 ## Đang làm
 
-Phiên bản 1.3.0: chỉ cài cập nhật có chữ ký. Nhánh `feat/free-marking`: giữ từ tiếng Anh (D-010) và thêm dấu sau khi gõ xong, `python3 build.py All` đạt 1621/1621, chưa thử trên ứng dụng thật.
+Phiên bản 1.4.0 (PR #13): giữ từ tiếng Anh (D-010), thêm dấu sau khi gõ xong. Chưa thử trên ứng dụng thật; đáng thử nhất là thanh địa chỉ Chrome, Zalo, Word (ứng dụng tự sửa chữ sau dấu cách có thể làm từ mở lại bị lệch). v1.3.0 đã phát hành; 1.4.0 chưa đăng Release.
 
 ## Tiếp theo
 

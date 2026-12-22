@@ -173,6 +173,29 @@ namespace XTyping
                 new[] { "hoaf \bn", "hoàn" }, new[] { "nhieu \b\bfu", "nhièu" },new[] { "an toan \bf", "an toàn" },
                 new[] { "tooii \b", "tôii" } })
                 Eq(Type(new Session(b), "", c[0]), c[1], "reopen " + c[0].Replace("\b", "<"));
+            foreach (string[] c in new[] {
+                new[] { "2\bddi", "đi" }, new[] { "cos 1\bddi hocj ", "có đi học " },
+                new[] { "zaajy ", "zậy " }, new[] { "kuwng ", "kưng " }, new[] { "dduowfg ", "đườg " },
+                new[] { "for \b", "for" }, new[] { "hoafn \b\bz", "hoa" },
+                new[] { "hoafn \b\bs", "hóa" },new[] { "chao :D \b\b\b\bf", "chaof" } })
+                Eq(Type(new Session(b), "", c[0]), c[1], "review " + c[0].Replace("\b", "<"));
+            var rules = new Bilingual();
+            rules.SetRules("vn=Việt\nko=không");
+            Eq(Type(new Session(rules), "", "vn \bs"), "Viết", "reopened rule word");
+            Eq(Type(new Session(rules), "", "ko \bs"), "khống", "reopened rule word ko");
+            // VNI and decomposed text use two code units for one letter.
+            foreach (var code in new[] { Alphabet.Vni, Alphabet.Decomposed })
+            {
+                var two = new Session(b);
+                string page = "";
+                foreach (char key in "chaof as \b\b\bs")
+                {
+                    Edit edit = key == '\b' ? two.Backspace() ?? new Edit { Remove = 1, Insert = "" }
+                        : key == ' ' ? two.Commit(key) ?? new Edit { Insert = " " } : two.Letter(key, code);
+                    page = Apply(page, edit);
+                }
+                Eq(page, Legacy.Encode("cháo", code), "reopen " + code);
+            }
             var moved = new Session(b);
             screen = Type(moved, "", "chao ");
             moved.Reset();
@@ -317,6 +340,14 @@ namespace XTyping
                 box.Select(box.TextLength, 0);
                 Eq(box.Feed('j'),true,"tone on the last word");
                 Eq(box.Text,"xin chào bạn","last word");
+                box.Clear();
+                foreach (string address in new[] { "an@gas.vn", "lan@nas.vn", "to@too" })
+                {
+                    box.Clear();
+                    foreach (char c in address)
+                        if (!box.Feed(c)) box.SelectedText = c.ToString();
+                    Eq(box.Text,address,"address " + address);
+                }
                 box.Clear();
                 foreach (char c in "Tooi cos hai teepj, xin chaof!")
                     if (!box.Feed(c)) box.SelectedText = c.ToString();

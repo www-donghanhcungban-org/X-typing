@@ -53,7 +53,7 @@ Thoát bản cũ từ khay hệ thống trước khi mở bản mới. Chọn Un
 
 ### Thêm dấu sau khi đã gõ xong
 
-Xóa lùi qua dấu cách (hoặc `, . ; : ! ?`) về cuối từ vừa gõ rồi bấm phím dấu: `s f r x j z`, `w`, `aa`, `ee`, `oo`, `dd`. Từ đó được ghép tiếp, Backspace tiếp theo xóa từng chữ. X-Typing nhớ tối đa 16 từ gần nhất. Bấm chuột, phím mũi tên, Enter, Tab, chữ số, phím tắt hoặc đổi cửa sổ sẽ quên các từ này. Riêng trong ô soạn và ô Gõ nhanh (bảng mã Unicode), chỉ cần đặt con trỏ sau một từ bất kỳ rồi bấm phím dấu.
+Xóa lùi qua dấu cách (hoặc `, . ; : ! ?`) về cuối từ vừa gõ rồi bấm phím dấu: `s f r x j z`, `w`, `aa`, `ee`, `oo`, `dd`. Từ đó được ghép tiếp, Backspace tiếp theo xóa từng chữ. X-Typing nhớ tối đa 16 từ gần nhất. Bấm chuột, phím mũi tên, `:`, `;`, Enter, Tab, chữ số, phím tắt hoặc đổi cửa sổ sẽ quên các từ này. Riêng trong ô soạn và ô Gõ nhanh (bảng mã Unicode), chỉ cần đặt con trỏ sau một từ bất kỳ rồi bấm phím dấu.
 
 ### Từ tiếng Anh
 

@@ -61,7 +61,7 @@ namespace XTyping
         {
             if (!engine.Vietnamese) { Forget(); return false; }
             if (expectedCaret != SelectionStart || SelectionLength > 0) Forget();
-            if (!session.Active && SelectionLength == 0 && Code == Alphabet.Unicode &&
+            if (!session.Active && !session.Literally && SelectionLength == 0 && Code == Alphabet.Unicode &&
                 "sfrxjzwaeod".IndexOf(char.ToLowerInvariant(key)) >= 0) Reopen(key);
             Edit edit;
             if (Bilingual.IsLatin(key)) edit = session.Letter(key, Code);
@@ -89,7 +89,7 @@ namespace XTyping
             int end = SelectionStart, start = end;
             if (end > text.Length || (end < text.Length && char.IsLetterOrDigit(text[end]))) return;
             while (start > 0 && char.IsLetter(text[start - 1])) start--;
-            if (start == end || (start > 0 && (char.IsDigit(text[start - 1]) || text[start - 1] == '_'))) return;
+            if (start == end || (start > 0 && (char.IsDigit(text[start - 1]) || "_@".IndexOf(text[start - 1]) >= 0))) return;
             if (session.Adopt(text.Substring(start, end - start), key)) expectedCaret = end;
         }
         void Change(Edit edit)
