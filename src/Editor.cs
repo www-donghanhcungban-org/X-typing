@@ -61,6 +61,8 @@ namespace XTyping
         {
             if (!engine.Vietnamese) { Forget(); return false; }
             if (expectedCaret != SelectionStart || SelectionLength > 0) Forget();
+            if (!session.Active && SelectionLength == 0 && Code == Alphabet.Unicode &&
+                "sfrxjzwaeod".IndexOf(char.ToLowerInvariant(key)) >= 0) Reopen(key);
             Edit edit;
             if (Bilingual.IsLatin(key)) edit = session.Letter(key, Code);
             else if (key == '\b') edit = session.Backspace();
@@ -72,13 +74,23 @@ namespace XTyping
             else
             {
                 edit = null;
-                if (" ,;:!?".IndexOf(key) >= 0) edit = session.Commit(key);
+                if (" ,.;:!?".IndexOf(key) >= 0) edit = session.Commit(key);
                 else session.End();
-                if (edit == null) { expectedCaret = SelectionStart + 1; return false; }
             }
-            if (edit == null) { expectedCaret = SelectionStart + 1; return false; }
+            // The control handles the key itself and the caret moves by one.
+            if (edit == null) { expectedCaret = SelectionStart + (key == '\b' ? -1 : 1); return false; }
             Change(edit);
             return true;
+        }
+        // Marks can be added to the word that ends at the caret, wherever it came from.
+        void Reopen(char key)
+        {
+            string text = Text;
+            int end = SelectionStart, start = end;
+            if (end > text.Length || (end < text.Length && char.IsLetterOrDigit(text[end]))) return;
+            while (start > 0 && char.IsLetter(text[start - 1])) start--;
+            if (start == end || (start > 0 && (char.IsDigit(text[start - 1]) || text[start - 1] == '_'))) return;
+            if (session.Adopt(text.Substring(start, end - start), key)) expectedCaret = end;
         }
         void Change(Edit edit)
         {

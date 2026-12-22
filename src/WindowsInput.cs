@@ -493,14 +493,16 @@ namespace XTyping
         {
             if (vk == 32) return ' ';
             if (vk == 188 && !shift) return ',';
+            if (vk == 190 && !shift) return '.';
             if (vk == 186) return shift ? ':' : ';';
             if (vk == 191 && shift) return '?';
             return vk == 49 && shift ? '!' : '\0';
         }
-        static uint UsKey(int vk) => vk == 188 ? ',' : vk == 186 ? ';' : vk == 191 ? '/' : 0u;
+        static uint UsKey(int vk) => vk == 188 ? ',' : vk == 186 ? ';' : vk == 190 ? '.' : vk == 191 ? '/' : 0u;
         bool ProcessKey(int vk)
         {
-            if (vk == 0x10 || vk == 0xa0 || vk == 0xa1) return false;
+            // Shift and Caps Lock neither type nor move the caret.
+            if (vk == 0x10 || vk == 0xa0 || vk == 0xa1 || vk == 0x14) return false;
             var requested = Volatile.Read(ref manual);
             if (requested != null && (GetForegroundWindow() != requested.Window || vk == 9 || vk == 13 || vk == 27))
             { CancelDirect(); return false; }

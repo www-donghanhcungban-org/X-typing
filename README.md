@@ -47,7 +47,17 @@ Thoát bản cũ từ khay hệ thống trước khi mở bản mới. Chọn Un
 | Gõ lặp phím dấu: `ass`, `aaa`, `eee`, `ddd`, `ww` | as, aa, ee, dd, w |
 | F9 khi đang gõ một từ | Đổi giữa phím gốc và cách hiểu Telex |
 | Backspace | Lùi một phím trong từ đang ghép |
+| Gõ `chao`, dấu cách, Backspace, `f` | chào |
+| `reset`, `test`, `user`, `windows` | Giữ nguyên tiếng Anh |
 | Dán `tooi cos` rồi bấm **Sửa đoạn đã dán** | tôi có |
+
+### Thêm dấu sau khi đã gõ xong
+
+Xóa lùi qua dấu cách (hoặc `, . ; : ! ?`) về cuối từ vừa gõ rồi bấm phím dấu: `s f r x j z`, `w`, `aa`, `ee`, `oo`, `dd`. Từ đó được ghép tiếp, Backspace tiếp theo xóa từng chữ. X-Typing nhớ tối đa 16 từ gần nhất. Bấm chuột, phím mũi tên, Enter, Tab, chữ số, phím tắt hoặc đổi cửa sổ sẽ quên các từ này. Riêng trong ô soạn và ô Gõ nhanh (bảng mã Unicode), chỉ cần đặt con trỏ sau một từ bất kỳ rồi bấm phím dấu.
+
+### Từ tiếng Anh
+
+Một danh sách từ tiếng Anh hay bị Telex biến dạng (`reset`, `test`, `user`, `file`, `password`…) được giữ nguyên ngay khi gõ. F9 đổi sang cách đọc tiếng Việt, ví dụ `reset` thành rết (hoặc gõ `reets`). Từ khác nếu ghép ra thứ không phải âm tiết tiếng Việt sẽ được trả lại phím gốc khi gõ dấu cách, khi bật **Tự sửa từ sai**. Từ không có trong danh sách mà trùng một âm tiết đúng (`last` = lát) vẫn đọc theo Telex; thêm vào **Từ điển riêng** nếu muốn giữ nguyên.
 
 ### Tự sửa từ sai
 

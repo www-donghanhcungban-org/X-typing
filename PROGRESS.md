@@ -1,10 +1,10 @@
 # X-Typing
 
-Cập nhật ngày 22/12/2026. Nhánh feat/signed-updates (đích: claude/phone-shop-mvp).
+Cập nhật ngày 22/12/2026. Nhánh feat/free-marking (đích: claude/phone-shop-mvp).
 
 ## Đang làm
 
-Phiên bản 1.3.0: chỉ cài cập nhật có chữ ký. `python3 build.py All` đạt 1331/1331.
+Phiên bản 1.3.0: chỉ cài cập nhật có chữ ký. Nhánh `feat/free-marking`: giữ từ tiếng Anh (D-010) và thêm dấu sau khi gõ xong, `python3 build.py All` đạt 1621/1621, chưa thử trên ứng dụng thật.
 
 ## Tiếp theo
 
