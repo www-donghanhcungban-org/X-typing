@@ -8,8 +8,8 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("X-Typing")]
-[assembly:System.Reflection.AssemblyVersion("1.5.0.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("1.5.0")]
+[assembly:System.Reflection.AssemblyVersion("1.6.0.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("1.6.0")]
 namespace XTyping
 {
     internal static class Program
@@ -44,8 +44,8 @@ namespace XTyping
             Environment.SpecialFolder.LocalApplicationData), "X-Typing", "words.txt");
         readonly Bilingual engine = new Bilingual();
         readonly WindowsInput windows;
-        readonly Panel[] pages = new Panel[3];
-        readonly Button[] links = new Button[3];
+        readonly Panel[] pages = new Panel[4];
+        readonly Button[] links = new Button[4];
         readonly string[] fonts = FontFamily.Families.Select(f => f.Name)
             .OrderBy(s => s, StringComparer.CurrentCultureIgnoreCase).ToArray();
         readonly Timer clock = new Timer { Interval = 600 };
@@ -169,15 +169,15 @@ namespace XTyping
             Controls.Add(side);
             TextAt(side,"X-Typing",22,21,170,51,21,Color.White,true);
             TextAt(side,"TELEX   /   TIẾNG VIỆT",25,70,175,21,9,Color.FromArgb(119,222,195),true);
-            string[] labels = {"Soạn thảo", "Chuyển mã", "Từ điển riêng"};
-            for (int i = 0; i < 3; i++)
+            string[] labels = {"Soạn thảo", "Chuyển mã", "Từ điển riêng", "Trợ lý AI"};
+            for (int i = 0; i < pages.Length; i++)
             {
                 int index = i;
                 var p = pages[i] = new Panel { BackColor = Fog };
                 p.SetBounds(208,0,732,572);
                 Controls.Add(p);
-                var link = links[i] = ActionAt(side,labels[i],14,132 + 52*i,180,() => Navigate(index));
-                link.Height = 46;
+                var link = links[i] = ActionAt(side,labels[i],14,112 + 48*i,180,() => Navigate(index));
+                link.Height = 44;
                 link.TextAlign = ContentAlignment.MiddleLeft;
                 link.Padding = new Padding(12,0,0,0);
             }
@@ -186,12 +186,13 @@ namespace XTyping
             status = TextAt(side,"Chỉ gõ trong X-Typing",21,447,171,64,9.5f,Color.White);
             updateButton = ActionAt(side,"Cập nhật",18,513,172,() => { if (checkUpdates != null) checkUpdates(); });
             updateButton.Height = 36;
-            TextAt(side,"Ctrl+Alt+F8  Gõ trực tiếp\nCtrl+Alt+F7  Gõ nhanh",21,290,181,65,9.5f,Color.White);
-            TextAt(side,"1.5.0  •  Telex",21,557,169,32,9,Color.FromArgb(180,203,215));
+            TextAt(side,"Ctrl+Alt+F8  Gõ trực tiếp\nCtrl+Alt+F7  Gõ nhanh",21,312,181,50,9.5f,Color.White);
+            TextAt(side,"1.6.0  •  Telex",21,557,169,32,9,Color.FromArgb(180,203,215));
             notice = TextAt(this,"",242,567,660,40,9.5f,Accent,true);
             BuildPad(pages[0]);
             BuildConversion(pages[1]);
             BuildDictionary(pages[2]);
+            BuildAssistant(pages[3]);
             SetupHover(pages[0]);
             Navigate(0);
             hideFirstShow = startHidden;
@@ -341,6 +342,8 @@ namespace XTyping
                 quick?.Close();
                 clock.Dispose();
                 windows.Dispose();
+                proof?.Dispose();
+                engine.Journal?.Dispose();
                 if (tray != null) { tray.Visible = false; tray.ContextMenuStrip.Dispose(); tray.Dispose(); viIcon.Dispose(); offIcon.Dispose(); }
             }
             base.Dispose(disposing);
@@ -469,6 +472,7 @@ namespace XTyping
                 else if (!selected) Pad.DeselectAll();
                 Pad.Focus();
                 notice.Text = before == after ? "Không tìm thấy từ cần sửa." : "Đã sửa đoạn văn. Nhấn Ctrl+Z để hoàn tác.";
+                ProofreadPad();
             });
             ActionAt(p,"Xóa ô",352,481,96,() => { Pad.SelectAll(); Pad.SelectedText = ""; Pad.Focus(); });
             ActionAt(p,"Đưa sang chuyển mã",460,481,237,() =>
@@ -532,7 +536,7 @@ namespace XTyping
                 { notice.Text = e.Message; }
             },true);
             ActionAt(p,"Bỏ thay đổi",192,479,146,() => rules.Text = saved);
-            TextAt(p,"Chỉ lưu các quy tắc bạn nhập ở đây. Không lưu lịch sử gõ.",34,530,658,34,10,Soft);
+            TextAt(p,"Trang này chỉ lưu các quy tắc bạn nhập.",34,530,658,34,10,Soft);
         }
     }
 }

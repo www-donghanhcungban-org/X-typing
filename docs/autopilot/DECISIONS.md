@@ -85,3 +85,10 @@
 - Chọn: Mô hình kênh nhiễu với bảng tần suất từ Wikipedia, Wiktionary, FrequencyWords (CC BY-SA 4.0), hệ số khớp trên lỗi thật VSEC
 - Lý do (tiêu chí chất lượng cuối): Lỗi thật ra đúng tăng từ 26% lên 73%, từ có nghĩa không bị đổi, 2,4 ms mỗi từ, giấy phép cho phân phối; mô hình nơ-ron quá nặng cho móc bàn phím
 - Đường lùi: Xóa Spelling.cs, Lexicon.cs, syllables.txt và tham số resource trong hai tệp build; khôi phục Correction.cs ở beac575
+
+### D-015 · 2026-12-22T20:52:27+00:00 · Dùng AI sửa chính tả theo câu như thế nào
+
+- Phương án: (1) Lọc nghi ngờ trong máy, thống kê tự sửa khi rất chắc, AI chỉ chọn trong danh sách khi lưỡng lự; người dùng chọn Groq miễn phí, mô hình trong máy, CLI đã đăng nhập hoặc API; tắt sẵn · (2) Gửi mọi câu cho AI viết lại · (3) Chỉ dùng thống kê, không có AI
+- Chọn: Lọc nghi ngờ trong máy, thống kê tự sửa khi rất chắc, AI chỉ chọn trong danh sách khi lưỡng lự; người dùng chọn Groq miễn phí, mô hình trong máy, CLI đã đăng nhập hoặc API; tắt sẵn
+- Lý do (tiêu chí chất lượng cuối): Không gửi gì khi không nghi sai, AI không thể chèn chữ lạ, mất mạng vẫn chạy; đo được 98,8% đúng ở phần tự sửa. Khóa API mã hóa DPAPI gắn với một máy chủ. CLI gọi mô hình thấp nhất mức medium theo yêu cầu chủ dự án, không tắt hook
+- Đường lùi: Đặt Cách soát về Tắt; hoặc xóa Agent, Assistant, Cli, Doubt, Errands, Journal, Proofreader, Secret trong src và thư mục server

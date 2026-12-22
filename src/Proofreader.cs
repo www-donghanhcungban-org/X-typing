@@ -1,0 +1,274 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace XTyping
+{
+    // Where the words were typed.
+    internal interface IProofed
+    {
+        // True: changed on screen. False: it will not be. Null: not at this moment, ask again shortly.
+        bool? Amend(IDictionary<long, string> words, int stamp);
+    }
+
+    internal enum Proofing { Off, Statistics, Model }
+
+    // Reads finished words again as a sentence, on a thread of its own. Nothing happens until the
+    // gate in Doubt.cs suspects a word. A clear case is settled on this computer; only the
+    // others are put to a model, and only when the user chose one.
+    internal sealed class Proofreader : IDisposable
+    {
+        // From this margin the neighbours alone are right 98 times in 100.
+        internal const double Certain = 28;
+        // A word at the end of the text waits this long for the next one to judge it by.
+        internal static int Patience = 700;
+
+        readonly Bilingual engine;
+        readonly object door = new object();
+        readonly HashSet<long> seen = new HashSet<long>();
+        // Corrections the user took back are not offered again.
+        readonly HashSet<string> declined = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Words that a judge left as they were, with their neighbours: the same question has the same answer.
+        readonly HashSet<string> settled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        bool closing;
+        IProofed target;
+        Passage passage;
+        int stamp, noted;
+        Proofing mode;
+        IJudge judge;
+        bool remote;
+        string label = "";
+        int calls, failures, resume;
+        bool resting, stopped;
+        DateTime day;
+
+        // What the last request did, for the settings page. Raised on the worker's thread.
+        public event Action<string> Said;
+
+        public Proofreader(Bilingual engine)
+        {
+            this.engine = engine;
+            engine.Declined = (from, to) => { lock (door) declined.Add(from + ">" + to); };
+            var worker = new Thread(Work) { IsBackground = true, Name = "X-Typing proofreader", Priority = ThreadPriority.BelowNormal };
+            worker.SetApartmentState(ApartmentState.MTA);
+            worker.Start();
+        }
+        public bool On { get { lock (door) return mode != Proofing.Off; } }
+        public void Use(Proofing mode, IJudge judge, bool remote, string label)
+        {
+            lock (door)
+            {
+                this.mode = mode;
+                this.judge = mode == Proofing.Model ? judge : null;
+                this.remote = remote;
+                this.label = label ?? "";
+                resting = stopped = false;
+                failures = 0;
+                passage = null;
+            }
+        }
+
+        // Called for every finished word, on the thread of the keyboard hook: it only leaves the text here.
+        public void Note(IProofed target, Passage passage, int stamp)
+        {
+            lock (door)
+            {
+                if (mode == Proofing.Off || passage.Ids.Length == 0) return;
+                this.target = target;
+                this.passage = passage;
+                this.stamp = stamp;
+                noted = Environment.TickCount;
+                Monitor.Pulse(door);
+            }
+        }
+        public void Dispose()
+        {
+            lock (door) { closing = true; Monitor.PulseAll(door); }
+        }
+
+        void Work()
+        {
+            Passage done = null;
+            while (true)
+            {
+                Passage now;
+                IProofed where;
+                int when, age;
+                lock (door)
+                {
+                    while (!closing && (passage == null || passage == done)) Monitor.Wait(door);
+                    if (closing) return;
+                    now = passage;
+                    where = target;
+                    when = stamp;
+                    age = unchecked(Environment.TickCount - noted);
+                }
+                try
+                {
+                    if (Consider(now, where, when, age >= Patience)) done = now;
+                    else lock (door) if (passage == now && !closing) Monitor.Wait(door, Math.Max(20, Patience - age));
+                }
+                catch (Exception e) { done = now; Said?.Invoke("Lỗi khi soát câu: " + e.GetType().Name); }
+            }
+        }
+
+        // A suspect in a passage, and the number of its word.
+        struct Case { public Suspect Suspect; public Question Question; public int At; public long Id; }
+
+        // False when something still waits: a last word for its neighbour, or a slow judge for the end of the sentence.
+        internal bool Consider(Passage now, IProofed where, int when, bool patient)
+        {
+            bool complete = true, ended = Regex.IsMatch(now.Text, @"[.!?]\s*$");
+            var sure = new List<Case>();
+            var open = new List<Case>();
+            List<Suspect> suspects = engine.Suspects(now.Text, out string masked);
+            foreach (Suspect s in suspects)
+            {
+                int at = Array.IndexOf(now.Starts, s.Start);
+                if (at < 0) continue;
+                lock (door) if (seen.Contains(now.Ids[at])) continue;
+                bool last = at == now.Ids.Length - 1 && Regex.IsMatch(now.Text, @"\p{L} +$");
+                if (last && !patient) { complete = false; continue; }
+                lock (door) if (settled.Contains(Around(now, at))) continue;
+                var found = new Case { Suspect = s, Question = engine.Ask(now.Text, s), At = at, Id = now.Ids[at] };
+                (s.Margin >= Certain && !double.IsInfinity(s.Margin) ? sure : open).Add(found);
+            }
+            foreach (Case c in sure) See(c.Id);
+            if (sure.Count > 0) Deliver(where, when, now, sure.ToDictionary(c => c, c => 1), "cau");
+            if (open.Count == 0) return complete;
+            IJudge asked;
+            string by;
+            lock (door)
+            {
+                if (judge == null || Paused()) return complete;
+                // A slow judge is asked once about the whole sentence, unless the first suspect is about to leave the passage.
+                if (judge.Slow && !patient && !ended && !(now.Ids.Length > 13 && open[0].At < 5)) return false;
+                if (!Spend()) return complete;
+                asked = judge;
+                by = label;
+            }
+            foreach (Case c in open) See(c.Id);
+            int start = Environment.TickCount;
+            Dictionary<int, string> chosen = Put(asked, masked, open.Select(c => c.Question).ToList());
+            if (chosen == null) return complete;
+            var fixes = new Dictionary<Case, int>();
+            for (int i = 0; i < open.Count; i++)
+                if (chosen.TryGetValue(i, out string word)) fixes[open[i]] = Array.IndexOf(open[i].Question.Options, word);
+                else lock (door) if (settled.Count < 4000) settled.Add(Around(now, open[i].At));
+            int changed = fixes.Count == 0 ? 0 : Deliver(where, when, now, fixes, by);
+            Said?.Invoke($"Lần gần nhất: hỏi về {open.Count} từ, AI đổi {fixes.Count}, đã sửa {changed}, mất {unchecked(Environment.TickCount - start) / 1000.0:0.0} giây.");
+            return complete;
+        }
+        static string Around(Passage now, int at)
+        {
+            int from = now.Starts[Math.Max(0, at - 1)], to = at + 2 < now.Starts.Length ? now.Starts[at + 2] : now.Text.Length;
+            return now.Text.Substring(from, to - from).Trim();
+        }
+        bool Paused() => stopped || resting && unchecked(Environment.TickCount - resume) < 0;
+        bool Spend()
+        {
+            if (!remote) return true;
+            if (day != DateTime.Today) { day = DateTime.Today; calls = 0; }
+            int most = judge.Daily;
+            if (++calls <= most) return true;
+            if (calls == most + 1) Said?.Invoke("Đã đủ " + most + " lần hỏi AI hôm nay. Mai soát tiếp, phần trong máy vẫn chạy.");
+            return false;
+        }
+        // Null when the judge did not answer; then nothing is asked for a while.
+        Dictionary<int, string> Put(IJudge asked, string masked, List<Question> questions)
+        {
+            try
+            {
+                Dictionary<int, string> chosen = asked.Ask(masked, questions);
+                lock (door) { failures = 0; resting = false; }
+                return chosen;
+            }
+            catch (AgentException e)
+            {
+                lock (door)
+                    if (asked == judge)
+                    {
+                        stopped = e.Final;
+                        resting = true;
+                        // Half a minute, a minute, two… at most a quarter of an hour.
+                        resume = unchecked(Environment.TickCount + Math.Max(e.Wait, Math.Min(900, 30 << Math.Min(failures++, 5))) * 1000);
+                    }
+                Said?.Invoke(e.Message + (e.Final ? " Đã tạm dừng, hãy kiểm tra cài đặt." : " Sẽ thử lại sau."));
+                return null;
+            }
+        }
+        void See(long id)
+        {
+            lock (door)
+            {
+                if (seen.Count > 4000) seen.Clear();
+                seen.Add(id);
+            }
+        }
+        // The user may be in the middle of a word: wait for a pause, but not for long. Returns how many words changed.
+        int Deliver(IProofed where, int when, Passage now, Dictionary<Case, int> picks, string by)
+        {
+            var words = new Dictionary<long, string>();
+            var notes = new List<Tuple<string, string, string, string>>();
+            foreach (var pick in picks)
+            {
+                string from = pick.Key.Question.Options[0], to = pick.Key.Question.Options[pick.Value];
+                lock (door) if (declined.Contains(from + ">" + to)) continue;
+                words[pick.Key.Id] = to;
+                notes.Add(Tuple.Create(by, from, to, Regex.Match(now.Text.Substring(0, now.Starts[pick.Key.At]), @"\p{L}+(?= $)").Value));
+            }
+            for (int i = 0; words.Count > 0 && i < 60; i++)
+            {
+                bool? changed = where.Amend(words, when);
+                if (changed == true) { engine.Journal?.Fixed(notes); return words.Count; }
+                if (changed == false) return 0;
+                lock (door) if (closing) return 0;
+                Thread.Sleep(100);
+            }
+            return 0;
+        }
+
+        // A whole text at once, sentence by sentence, for “Sửa đoạn đã dán”.
+        internal const int Sentences = 40;
+        public string Improve(string text)
+        {
+            IJudge asked;
+            string by;
+            lock (door) { asked = Paused() ? null : judge; by = label; }
+            var better = new StringBuilder();
+            int end = 0, requests = 0;
+            foreach (Match part in Regex.Matches(text, @"[^.!?\r\n]+[.!?]*"))
+            {
+                better.Append(text, end, part.Index - end);
+                end = part.Index + part.Length;
+                string sentence = part.Value;
+                var fixes = new List<KeyValuePair<Question, string>>();
+                var open = new List<Question>();
+                List<Suspect> suspects = engine.Suspects(sentence, out string masked);
+                foreach (Suspect s in suspects)
+                {
+                    Question q = engine.Ask(sentence, s);
+                    if (s.Margin >= Certain && !double.IsInfinity(s.Margin)) fixes.Add(new KeyValuePair<Question, string>(q, q.Options[1]));
+                    else open.Add(q);
+                }
+                bool allowed = open.Count > 0 && asked != null && sentence.Length <= 600 && requests < Sentences;
+                if (allowed) lock (door) allowed = judge == asked && Spend();
+                if (allowed)
+                {
+                    requests++;
+                    Dictionary<int, string> chosen = Put(asked, masked, open);
+                    if (chosen == null) asked = null;
+                    else foreach (var pick in chosen) fixes.Add(new KeyValuePair<Question, string>(open[pick.Key], pick.Value));
+                    if (chosen != null) engine.Journal?.Fixed(chosen.Select(c => Tuple.Create(by, open[c.Key].Options[0], c.Value, "")));
+                }
+                var mended = new StringBuilder(sentence);
+                foreach (var fix in fixes.OrderByDescending(f => f.Key.Start)) mended.Remove(fix.Key.Start, fix.Key.Length).Insert(fix.Key.Start, fix.Value);
+                better.Append(mended);
+            }
+            return better.Append(text, end, text.Length - end).ToString();
+        }
+    }
+}

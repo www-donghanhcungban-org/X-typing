@@ -13,7 +13,7 @@ try {
     $tests = @(Get-ChildItem tests -Filter *.cs -Recurse -File | Sort-Object Name | ForEach-Object { $_.FullName })
     $tools = @(Get-ChildItem tools -Filter *.cs -File | ForEach-Object { $_.FullName })
     $references = @('mscorlib', 'System', 'System.Core', 'System.Web.Extensions', 'System.Windows.Forms', 'System.Drawing',
-        'WPF\UIAutomationClient', 'WPF\UIAutomationTypes', 'WPF\WindowsBase')
+        'WPF\UIAutomationClient', 'WPF\UIAutomationTypes', 'WPF\WindowsBase', 'System.Security')
     $flags = @('/noconfig','/nostdlib+','/langversion:latest','/utf8output','/nologo','/deterministic+',
         '/optimize+','/warn:4','/warnaserror+','/codepage:65001',"/pathmap:$PSScriptRoot=/_")
     foreach ($ref in $references) { $flags += "/reference:$runtime\$ref.dll" }
@@ -37,7 +37,7 @@ try {
         Invoke-Compiler (@('/target:library','/out:dist/check.dll',$words) + $sources)
     }
     if ($Task -in 'All','Check') {
-        Invoke-Compiler (@("/reference:$runtime\System.Security.dll",'/target:exe','/out:dist/Release.exe') + $tools)
+        Invoke-Compiler (@('/target:exe','/out:dist/Release.exe') + $tools)
     }
     if ($Task -in 'All','Build','Run') {
         if (Test-Path dist/X-Typing.exe.sig) { Remove-Item dist/X-Typing.exe.sig }
@@ -48,6 +48,12 @@ try {
         Invoke-Compiler (@('/target:exe','/debug:full','/main:XTyping.Tests',"/out:dist/$name.exe",$words) + $sources + $tests)
         & ".\dist\$name.exe" $Task
         if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
+        if ($Task -ne 'UI') {
+            $python = Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (!$python) { throw 'Install Python 3.13 or newer to test server/report.py.' }
+            & $python.Source server/test_report.py
+            if ($LASTEXITCODE -ne 0) { throw 'Server tests failed.' }
+        }
     }
     if ($Task -eq 'Run') { & .\dist\X-Typing.exe }
 }

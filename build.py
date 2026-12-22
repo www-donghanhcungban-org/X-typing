@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import unicodedata
 
 
@@ -12,6 +13,7 @@ REFERENCES = (
     "mscorlib", "System", "System.Core", "System.Web.Extensions",
     "System.Windows.Forms", "System.Drawing", "WPF/UIAutomationClient",
     "WPF/UIAutomationTypes", "WPF/WindowsBase",
+    "System.Security",  # DPAPI: the release key and the API key of the assistant
 )
 
 
@@ -59,8 +61,7 @@ def main():
     if task == "All":
         lint(sources + tests + tools)
     if task in ("All", "Check", "Keygen", "Sign"):
-        subprocess.run([*flags, f"/reference:{runtime / 'System.Security'}.dll", "/target:exe",
-                        "/out:dist/Release.exe", *tools], check=True)
+        subprocess.run([*flags, "/target:exe", "/out:dist/Release.exe", *tools], check=True)
     if task in ("Keygen", "Sign"):
         key = Path(os.environ["LOCALAPPDATA"]) / "X-Typing-signing" / "release.key"
         target = ROOT / ("src/UpdateKey.cs" if task == "Keygen" else "dist/X-Typing.exe")
@@ -78,6 +79,8 @@ def main():
         subprocess.run([*flags, "/target:exe", "/debug:full", "/main:XTyping.Tests",
                         f"/out:{binary}", *words, *sources, *tests], check=True)
         subprocess.run([binary, task], check=True)
+    if task in ("All", "Test"):
+        subprocess.run([sys.executable, str(ROOT / "server" / "test_report.py")], check=True)
     if task == "Run":
         subprocess.run([str(ROOT / "dist" / "X-Typing.exe")], check=True)
 

@@ -18,6 +18,10 @@ namespace XTyping
         // Off means every key passes through untouched.
         public bool Vietnamese { get; set; } = true;
         public bool AutoCorrect { get; set; } = true;
+        // Counts what was corrected and taken back. Null when the user does not want that.
+        public Journal Journal { get; set; }
+        // Told when the user takes back a correction made with the whole sentence in view.
+        internal Action<string, string> Declined;
         public bool Modern { get; set; }
         // Capital letter at the start of a line and of a sentence.
         public bool Capitals { get; set; } = true;
@@ -125,6 +129,15 @@ namespace XTyping
         }
     }
 
+    // The finished words in front of the caret, to be looked at again as a sentence.
+    internal sealed class Passage
+    {
+        public string Text;
+        // Every word keeps its number, however much is typed after it.
+        public long[] Ids;
+        public int[] Starts;
+    }
+
     // Shared by the in-app editor and the Windows input adapter.
     internal sealed class Session
     {
@@ -132,11 +145,15 @@ namespace XTyping
         {
             public string Raw, Shown, Text; // Text is Shown in Unicode
             public Alphabet Code;
-            public int Gap; // separators typed after the word
+            public string Tail; // separators typed after the word
             public Context Before; // what was known before this word
+            public long Id;
         }
         readonly Bilingual engine;
         readonly List<Past> past = new List<Past>();
+        static long words;
+        // Words as they were before Amend changed them, so one Backspace can take it back.
+        List<Past> amended;
         Context context = new Context();
         string raw = "", shown = "", screen = ""; // screen is shown in Unicode
         bool alternate, passthrough, resumed;
@@ -161,6 +178,7 @@ namespace XTyping
             past.Clear();
             context.Forget();
             passthrough = literalUntilSpace;
+            amended = null;
         }
         void Clear()
         {
@@ -190,7 +208,8 @@ namespace XTyping
         {
             if (past.Count == 0) return;
             Past last = past[past.Count - 1];
-            if (--last.Gap > 0) { past[past.Count - 1] = last; return; }
+            last.Tail = last.Tail.Substring(0, last.Tail.Length - 1);
+            if (last.Tail.Length > 0) { past[past.Count - 1] = last; return; }
             past.RemoveAt(past.Count - 1);
             Restore(last);
         }
@@ -260,14 +279,74 @@ namespace XTyping
                 }
             return null;
         }
-        void Remember(string keys, string word, string unicode, Context before)
+        void Remember(string keys, string word, string unicode, Context before, char separator)
         {
             // A dictionary abbreviation must not come back over the word it became.
             if (engine.IsRule(keys) || engine.Choose(keys) != unicode) keys = engine.Spell(unicode);
             if (keys == null) { past.Clear(); return; }
             if (past.Count == 16) past.RemoveAt(0);
-            past.Add(new Past { Raw = keys, Shown = word, Text = unicode, Code = alphabet, Gap = 1, Before = before });
+            past.Add(new Past { Raw = keys, Shown = word, Text = unicode, Code = alphabet, Tail = separator.ToString(), Before = before, Id = System.Threading.Interlocked.Increment(ref words) });
         }
+        // The finished words that Amend can still reach.
+        public Passage Review()
+        {
+            var text = new StringBuilder();
+            var starts = new int[past.Count];
+            for (int i = 0; i < past.Count; i++)
+            {
+                starts[i] = text.Length;
+                text.Append(past[i].Text).Append(past[i].Tail);
+            }
+            return new Passage { Text = text.ToString(), Starts = starts, Ids = past.Select(p => p.Id).ToArray() };
+        }
+        // The same words and the one being typed, exactly as the application should show them.
+        public string Trail => string.Concat(past.Select(p => p.Shown + p.Tail)) + shown;
+        // How far back from the caret these words begin. Zero when none of them is there any more.
+        public int Reach(IDictionary<long, string> fixes)
+        {
+            int length = shown.Length, reach = 0;
+            for (int i = past.Count - 1; i >= 0; i--)
+            {
+                length += past[i].Shown.Length + past[i].Tail.Length;
+                if (fixes.TryGetValue(past[i].Id, out string word) && word != past[i].Text) reach = length;
+            }
+            return reach;
+        }
+        // Replaces finished words, wherever they now stand before the caret. The word being
+        // typed stays as it is. Null when none of them is there any more.
+        public Edit Amend(IDictionary<long, string> fixes)
+        {
+            var before = new List<Past>();
+            Edit changes = Swap(p =>
+            {
+                string keys;
+                if (!fixes.TryGetValue(p.Id, out string word) || word == p.Text || (keys = engine.Spell(word)) == null) return p;
+                before.Add(p);
+                p.Raw = keys;
+                p.Text = word;
+                p.Shown = Legacy.Encode(word, p.Code);
+                return p;
+            });
+            typed = corrected = null;
+            amended = before.Count > 0 ? before : null;
+            return changes;
+        }
+        Edit Swap(Func<Past, Past> change)
+        {
+            string old = Trail;
+            bool any = false;
+            for (int i = 0; i < past.Count; i++)
+            {
+                Past next = change(past[i]);
+                if (next.Text == past[i].Text) continue;
+                any = true;
+                past[i] = next;
+                (i + 1 < past.Count ? past[i + 1].Before : context).Follow(next.Text);
+            }
+            return any ? Edit.Between(old, Trail) : null;
+        }
+        // Whether the last Backspace took a change back instead of deleting something.
+        public bool Restored { get; private set; }
         string Result()
         {
             if (!plain && !alternate && context.English == 0 && engine.Paired(raw, context.Previous)) return engine.Matching(raw);
@@ -284,6 +363,7 @@ namespace XTyping
         }
         public Edit Letter(char c, Alphabet target, bool capital = false)
         {
+            amended = null;
             if (passthrough) return null;
             if (!Active)
             {
@@ -304,7 +384,21 @@ namespace XTyping
         }
         public Edit Backspace()
         {
-            Stranded = false;
+            Stranded = Restored = false;
+            if (amended != null)
+            {
+                List<Past> before = amended;
+                amended = null;
+                foreach (Past now in past)
+                    foreach (Past then in before) if (then.Id == now.Id) engine.Declined?.Invoke(then.Text, now.Text);
+                Edit back = Swap(p => before.Any(b => b.Id == p.Id) ? Older(p, before.Find(b => b.Id == p.Id)) : p);
+                if (back != null)
+                {
+                    Restored = true;
+                    engine.Journal?.Undone();
+                    return back;
+                }
+            }
             if (!Active)
             {
                 if (corrected != null)
@@ -314,6 +408,7 @@ namespace XTyping
                     if (past.Count > 0) past.RemoveAt(past.Count - 1);
                     Restore(undone);
                     kept = true;
+                    engine.Journal?.Undone();
                     return undo;
                 }
                 // Erasing ends literal mode, as after a mistyped digit.
@@ -323,8 +418,15 @@ namespace XTyping
             }
             return Erase();
         }
+        // The word as it was, with the separators as they are.
+        static Past Older(Past now, Past before)
+        {
+            before.Tail = now.Tail;
+            return before;
+        }
         public Edit Toggle()
         {
+            amended = null;
             if (!Active) return null;
             alternate = !alternate;
             return Update();
@@ -352,6 +454,7 @@ namespace XTyping
         // back (Enter, a bracket), so a guess must be surer, and a Terminal gets none.
         public Edit Settle(char next = '\0', bool guess = false)
         {
+            amended = null;
             string fix = !Active || alternate || !verbatim || kept ? null : recased || next == '\'' && Bilingual.Contracted(raw) ? raw : Fix(guess || resumed ? Careful : Plain);
             if (fix != raw && (!guess || resumed || next == '\'')) fix = null;
             Edit changes = fix == null ? null : Edit.Between(shown, Legacy.Encode(fix, alphabet));
@@ -376,6 +479,7 @@ namespace XTyping
         }
         Edit Finish(char separator, bool plain)
         {
+            amended = null;
             if (passthrough) { Reset(); return null; }
             if (!Active)
             {
@@ -383,7 +487,7 @@ namespace XTyping
                 if (past.Count > 0)
                 {
                     Past last = past[past.Count - 1];
-                    last.Gap++;
+                    last.Tail += separator;
                     past[past.Count - 1] = last;
                 }
                 return null;
@@ -401,17 +505,18 @@ namespace XTyping
                     Reset();
                     return lower;
                 }
-                Remember(raw, shown, screen, earlier);
+                Remember(raw, shown, screen, earlier, separator);
                 Clear();
                 return null;
             }
+            if (fix != raw) engine.Journal?.Fixed("tu", screen, fix, context.Previous);
             string before = shown, word = Legacy.Encode(fix, alphabet), after = word + separator;
             Edit changes = Edit.Between(before, after);
             // Raw keys given back are what the user typed: there is nothing to undo.
             bool restored = fix == raw;
             context.Add(raw, fix);
             undone = new Past { Raw = raw, Shown = shown, Text = screen, Code = alphabet, Before = earlier };
-            Remember(raw, word, fix, earlier);
+            Remember(raw, word, fix, earlier, separator);
             Clear();
             if (!restored)
             {

@@ -9,7 +9,8 @@ using System.Windows.Forms;
 
 namespace XTyping
 {
-    // A session-only input method. No network, clipboard or file access.
+    // A session-only input method. No network, clipboard or file access: a sentence with a suspect
+    // word is only handed to Proofreader, and only when the user turned that on.
     // Never call slow accessibility providers on the low-level input callback.
     internal sealed partial class WindowsInput : IDisposable
     {
@@ -161,7 +162,8 @@ namespace XTyping
             mouseHandle = pointer;
             keyboardHandle = keys;
             ready.Set();
-            while (GetMessage(out _,IntPtr.Zero,0,0) > 0) { }
+            while (GetMessage(out Message message,IntPtr.Zero,0,0) > 0)
+                if (message.Id == Job) RunJobs();
             UnhookWindowsHookEx(keys);
             UnhookWindowsHookEx(pointer);
         }
@@ -707,7 +709,7 @@ namespace XTyping
                 Edit erase = session.Backspace();
                 // Left to the application, the key would only clear the suggested text.
                 if (erase == null && known && Suggesting(c)) erase = new Edit { Remove = 1, Insert = "" };
-                sentence.Erase(active,session.Active || session.Stranded);
+                if (!session.Restored) sentence.Erase(active,session.Active || session.Stranded);
                 return Emit(erase, c);
             }
             if (vk >= 65 && vk <= 90)
@@ -729,7 +731,9 @@ namespace XTyping
             {
                 // The edit already ends with the separator.
                 edit = session.Commit(typed, c.Plain);
-                return edit != null && Emit(edit, c);
+                bool sent = edit != null && Emit(edit, c);
+                if (!c.Plain && !c.Direct && c.Epoch == Volatile.Read(ref epoch)) Proof?.Note(this,session.Review(),c.Epoch);
+                return sent;
             }
             else if (EndsWord(vk)) edit = session.Settle(typed, !c.Terminal && !c.Plain);
             else { session.End(); return false; }

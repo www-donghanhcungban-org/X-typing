@@ -1,21 +1,23 @@
 # X-Typing
 
-Cập nhật ngày 23/12/2026. Nhánh feat/perfect-typing (đích: claude/phone-shop-mvp).
+Cập nhật ngày 23/12/2026. Nhánh feat/ai-proofread, nằm trên feat/perfect-typing (PR #14, đích: claude/phone-shop-mvp).
 
 ## Đang làm
 
-Phiên bản 1.5.0: từ không phải tiếng Việt trở về phím gốc (D-011), viết hoa đầu câu, từ trùng hai tiếng theo ngữ cảnh, Backspace xóa từng chữ (D-012), bật tiếng Việt thì ưu tiên tiếng Việt (D-013), sửa chính tả theo xác suất (D-014), móc bàn phím chạy luồng riêng. Số đo ở docs/ENGINE.md, phát hiện ở docs/ops/AUDIT-STATUS.md.
+Phiên bản 1.5.0: từ không phải tiếng Việt trở về phím gốc (D-011), viết hoa đầu câu, từ trùng hai tiếng theo ngữ cảnh, Backspace xóa từng chữ (D-012), bật tiếng Việt thì ưu tiên tiếng Việt (D-013), sửa chính tả theo xác suất (D-014), móc bàn phím chạy luồng riêng. Số đo ở docs/ENGINE.md, phát hiện ở docs/ops/AUDIT-STATUS.md. Đã ở PR #14.
+
+Phiên bản 1.6.0 (nhánh này): trợ lý AI soát cả câu, nhật ký, máy nhận báo cáo `server/report.py` (D-015). Chi tiết ở docs/AGENT.md.
 
 ## Tiếp theo
 
-1. Chủ dự án merge PR của nhánh này (guard chặn agent merge).
+1. Chủ dự án merge PR #14 (guard chặn agent merge), rồi mở PR cho feat/ai-proofread.
 2. Ký và đăng v1.5.0: `python3 build.py Sign` cần khóa riêng của chủ dự án. EXE dựng trên máy này chưa ký.
 3. Thử tay trong Word, Excel, Zalo, AutoCAD, Firefox, Windows Terminal: chưa thử với 1.5.0.
 4. Đo bộ nhớ của 1.5.0 sau một ngày dùng thật (AUD-PERF-001).
 
 ## Quyết định
 
-- D-001 đến D-014 trong docs/autopilot/DECISIONS.md. Bộ gõ Windows WinForms trên .NET Framework 4.8, chỉ tiếng Việt Telex.
+- D-001 đến D-015 trong docs/autopilot/DECISIONS.md. Bộ gõ Windows WinForms trên .NET Framework 4.8, chỉ tiếng Việt Telex.
 - Cập nhật OTA chỉ cài khi chữ ký khớp khóa nhúng. Khóa riêng do chủ dự án giữ, không nằm trong kho.
 
 ## Bàn giao phiên
