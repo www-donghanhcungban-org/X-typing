@@ -81,7 +81,7 @@ Hỏi mô hình trong vùng lưỡng lự. Mẫu nhỏ, chỉ để so sánh tư
 
 Mỗi CLI chỉ thử 21 câu mẫu, trước khi thêm `--strict-mcp-config` cho Claude Code. Groq và các API có khóa chưa gọi thật, chỉ kiểm bằng máy chủ giả trong bộ kiểm thử.
 
-Chưa kiểm được: thay chữ qua móc bàn phím trong cửa sổ thật (bước 4). Phần này mới được kiểm bằng phiên gõ mô phỏng: 74.000 lần sửa và 55.000 lần hoàn tác ngẫu nhiên ở bốn bảng mã. `Tests.exe LiveHook` cần giành tiêu điểm, máy dùng để dựng bản này không cho chương trình chạy nền làm vậy. Hãy chạy nó từ một cửa sổ PowerShell và không chạm bàn phím trong một phút.
+Thay chữ qua móc bàn phím (bước 4) đã chạy trong cửa sổ thật với TextBox và RichTextBox: sửa khi đã dừng gõ, sửa sau lưng từ đang gõ, trả lại bằng Backspace rồi không sửa lại nữa, và không sửa sau Enter (`Tests.exe LiveHook`, mô hình trả lời giả). Ngoài ra có phiên gõ mô phỏng: 74.000 lần sửa và 55.000 lần hoàn tác ngẫu nhiên ở bốn bảng mã. Chưa thử tay trong Word, Zalo hay trình duyệt.
 
 Phần che địa chỉ được so với cách che trên toàn màn hình qua 12.000 phiên gõ ngẫu nhiên, có Backspace, F9, nhấp chuột và phím lạ: không lộ chữ nào (`Tests.exe LeakFuzz <số phiên> <hạt giống>`).
 

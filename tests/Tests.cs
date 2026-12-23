@@ -465,11 +465,33 @@ namespace XTyping
             Eq(WindowsInput.Typed(0xC0,true,Uk),'@',"British at sign");
             foreach (int vk in new[] { 9, 13, 32, 57, 0xBD, 0xDE, 0xE2 }) Eq(WindowsInput.EndsWord(vk),true,"ends a word " + vk);
             foreach (int vk in new[] { 8, 27, 37, 46, 65, 0x70 }) Eq(WindowsInput.EndsWord(vk),false,"does not end a word " + vk);
-            Eq(WindowsInput.Quiet(10000,2000,9800),true,"idle computer");
-            Eq(WindowsInput.Quiet(10000,2000,9400),false,"idle but due");
-            Eq(WindowsInput.Quiet(10000,9900,9950),false,"typing");
-            Eq(WindowsInput.Quiet(10000,8000,8100),false,"a page may still be loading when last inspected");
-            Eq(WindowsInput.Quiet(100,unchecked((uint)-3000),50),true,"clock wrap");
+            Eq(WindowsInput.GoodFor(10000,2000,1000),500,"idle computer");
+            Eq(WindowsInput.GoodFor(10000,9900,1000),250,"typing");
+            Eq(WindowsInput.GoodFor(10000,9900,9860),0,"right after a click or Tab");
+            Eq(WindowsInput.GoodFor(10000,10001,1000),250,"a key in between");
+            Eq(WindowsInput.GoodFor(10000,2000,10001),0,"the focus moved in between");
+            Eq(WindowsInput.GoodFor(100,unchecked((uint)-3000),unchecked((uint)-3000)),500,"clock wrap");
+            Eq(WindowsInput.GoodFor(100,50,unchecked((uint)-20)),0,"clock wrap, focus moved");
+            Eq(WindowsInput.GoodFor(10000,9900,9500),60,"half a second after a click");
+            Eq(WindowsInput.Settled(10200,10130,10000),true,"inspected after the click");
+            Eq(WindowsInput.Settled(10200,10065,10000),false,"inspected too early");
+            Eq(WindowsInput.Settled(10310,10130,10000),false,"the caret may have moved since");
+            Eq(WindowsInput.Settled(10900,10310,10000),true,"looked again");
+            Eq(WindowsInput.Settled(11005,10310,10000),false,"and once more for slow applications");
+            Eq(WindowsInput.Settled(99000,11005,10000),true,"known until something moves");
+            Eq(WindowsInput.Settled(99000,11005,98990),false,"something moved");
+            foreach (int vk in new[] { 65, 90, 48, 32, 8, 0xBE, 0x6F, 16, 0xA1, 20 }) Eq(WindowsInput.OnlyTypes(vk,false),true,"stays in the field " + vk);
+            foreach (int vk in new[] { 9, 13, 27, 37, 40, 33, 0x71, 46, 17, 0x5B }) Eq(WindowsInput.OnlyTypes(vk,false),false,"may leave the field " + vk);
+            Eq(WindowsInput.OnlyTypes(76,true),false,"Ctrl+L may leave the field");
+            object[] Look(int[] id,bool password = false,object readOnly = null) => new[] { id, password, readOnly };
+            Eq(WindowsInput.Alike(Look(new[] { 42, 1 }),Look(new[] { 42, 1 })),true,"the same field");
+            Eq(WindowsInput.Alike(Look(new[] { 42, 1 }),Look(new[] { 42, 2 })),false,"another field");
+            Eq(WindowsInput.Alike(Look(new[] { 42, 1 }),Look(new[] { 42, 1 },true)),false,"became a password box");
+            Eq(WindowsInput.Alike(Look(new[] { 42, 1 },false,false),Look(new[] { 42, 1 },false,true)),false,"became read-only");
+            Eq(WindowsInput.Alike(Look(null),Look(null)),false,"no identity");
+            Eq(WindowsInput.Alike(Look(new int[0]),Look(new int[0])),false,"empty identity");
+            Eq(WindowsInput.Alike(Look(new[] { 42 }),Look(null)),false,"lost its identity");
+            Eq(WindowsInput.Alike(null,null),false,"nothing known");
             Eq(WindowsInput.IsTerminal("CASCADIA_HOSTING_WINDOW_CLASS"),true,"Windows Terminal");
             Eq(WindowsInput.IsTerminal("ConsoleWindowClass"),true,"cmd");
             Eq(WindowsInput.IsTerminal("Chrome_WidgetWin_1"),false,"Electron");
@@ -643,6 +665,7 @@ namespace XTyping
         public static int Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
+            if (args.Length == 3 && args[0] == "Watch") { WindowsInput.Observe(int.Parse(args[1]),int.Parse(args[2])); return 0; }
             if (args.Length == 3 && args[0] == "Soak") { WindowsInput.Soak(int.Parse(args[1]),int.Parse(args[2])); return 0; }
             if (args.Length == 3 && args[0] == "Fuzz") return Fuzz(int.Parse(args[1]),int.Parse(args[2])) == 0 ? 0 : 1;
             if (args.Length == 2 && args[0] == "Text") { Text(args[1]); return 0; }
@@ -662,6 +685,8 @@ namespace XTyping
             Eq(MainWindow.ShouldHide(CloseReason.WindowsShutDown,true,false),false,"allow Windows shutdown");
             Eq(MainWindow.ShouldHide(CloseReason.ApplicationExitCall,true,false),false,"allow application exit");
             Eq(MainWindow.ShouldHide(CloseReason.UserClosing,false,false),false,"background disabled");
+            if (args.Length == 3 && args[0] == "LiveEnter") return LiveEnter(int.Parse(args[1]),int.Parse(args[2]));
+            if (args.Length == 2 && args[0] == "LiveReady") return LiveReady(int.Parse(args[1]));
             if (args.Length == 1 && args[0] == "LiveHook") return LiveHook();
             if (args.Length == 3 && args[0] == "LiveText") return LiveText(args[1],int.Parse(args[2]));
             if (args.Length == 2 && args[0] == "LiveOmnibox") return LiveOmnibox(args[1]);

@@ -116,9 +116,11 @@ Từ láy hiếm có mặt trong từ điển (`khẽ khàng`, `vành vạnh`). 
 
 Các lệnh sau bật móc thật, gõ vào cửa sổ do chính chúng mở và dừng khi cửa sổ mất tiêu điểm. Không dùng máy trong lúc chạy.
 
-- `dist/Tests.exe LiveHook` đạt 61/61 ở commit `2eb4080`, chưa chạy lại sau D-014: TextBox và RichTextBox với dấu cách, Enter, ngoặc, chữ số, địa chỉ email, Backspace, Caps Lock, cùng một TextBox tự hoàn thành. Tắt phần xử lý gợi ý thì phép thử cuối ra "tieếng", đúng lỗi cũ.
+- `dist/Tests.exe LiveHook` đạt 129/129 trên mã của 1.6.1 ngày 23/12/2026. `dist/Tests.exe LiveText <tệp văn bản> <hạt giống>` đạt 66/66 với 3.118 phím (văn bản tiếng Việt, hạt giống 17, và tiếng Anh, hạt giống 18) trước khi đổi cách theo dõi ô nhập ở D-019, chưa chạy lại. Cửa sổ thử phải ở phía trước. Nếu Windows không cho nó tự lên thì nhấp nút của nó trên thanh tác vụ trong 5 giây đầu. LiveHook gõ vào TextBox và RichTextBox với dấu cách, Enter, ngoặc, chữ số, địa chỉ email, Backspace, Caps Lock, cùng một TextBox tự hoàn thành và một ô chuyển thành chỉ đọc khi đang để yên. Tắt phần xử lý gợi ý thì phép thử tự hoàn thành ra "tieếng", đúng lỗi cũ.
+- `dist/Tests.exe LiveEnter 40 15` gõ các dòng ngắn, chữ đầu dòng đến 15 ms sau Enter: 0/80 dòng sai. Bản 1.6.0 sai 76/80 ở 15 ms và 5/80 ở 45 ms. `dist/Tests.exe LiveReady 60` đo sau bao lâu ô nhập được nhận lại: trung vị 10 ms, lâu nhất 31 ms.
 - `dist/Tests.exe LiveOmnibox <chrome.exe hoặc msedge.exe>` đạt 11/11 trên Chrome và Edge với hồ sơ tạm.
-- `dist/Tests.exe Soak 9000 1` lặp riêng lời gọi lấy ô đang có tiêu điểm và cho thấy bộ nhớ native tăng dần.
+- `dist/Tests.exe Soak 9000 1` lặp riêng lời gọi lấy ô đang có tiêu điểm. Giữ phần tử đó để lại khoảng 2 KB bộ nhớ native mỗi lần ở nhịp của ứng dụng, dọn rác không lấy lại được. Các bước khác của một lần dò không tốn thêm. Đọc thuộc tính mà không giữ phần tử (`CacheRequest`, `AutomationElementMode.None`) để lại 420 KB trong khi cách cũ để lại 3.652 KB, còn không hỏi gì thì 276 KB.
+- `dist/Tests.exe Watch 60 0` theo dõi tiêu điểm như ứng dụng nhưng không cài móc bàn phím, đếm số lần dò. Số cuối là khoảng cách giữa các cú nhấp chuột giả, 0 là không nhấp. X-Typing nghe sự kiện đổi tiêu điểm, dò đầy đủ khoảng sáu lần trong giây đầu sau khi có gì đó đổi, rồi chỉ liếc ba thuộc tính (định danh, ô mật khẩu, chỉ đọc) 2 đến 4 lần mỗi giây (D-018, D-019). Đo cạnh nhau 30 phút trong lúc dùng máy bình thường, từ phút 10 đến phút 30: không dò tăng 0 MB, bản này 0,6 MB, 1.6.0 tăng 4,6 MB, dò liên tục như 1.4.0 tăng 4,7 MB. Mười phút đầu cả ba cách có dò đều tăng nhanh hơn, khoảng 5 MB trong năm phút.
 
 ## Kiểm tra ô nhập ngày 21/12/2026
 

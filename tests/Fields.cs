@@ -1,5 +1,6 @@
 using System.Linq;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Automation;
 using System.Windows.Forms;
@@ -9,9 +10,11 @@ namespace XTyping
     internal sealed partial class WindowsInput
     {
         // Test assembly only. No system hooks: inspect our own disposable form.
-        internal WindowsInput() : this(new Bilingual())
+        internal WindowsInput() : this(new Bilingual(),true) { }
+        // X-Typing leaves its own windows alone, but the live tests type into one of theirs.
+        internal WindowsInput(Bilingual engine,bool ownWindows) : this(engine)
         {
-            ownId = -1;
+            if (ownWindows) ownId = -1;
         }
         internal IntPtr BrowserFixture()
         {
@@ -57,7 +60,43 @@ namespace XTyping
         }
         internal static bool CapsLock() => (GetKeyState(20) & 1) != 0;
         internal bool Ready => current != null;
+        internal int Inspections => inspections;
         internal bool ProbeBrowser() => Inspect(true) != null;
+        // Follows the focus for so many seconds as the application does, but without any keyboard hook, and
+        // counts how often UI Automation was asked. Something pretends to be a click every so many seconds, or never.
+        internal static void Observe(int seconds,int click)
+        {
+            var adapter = new WindowsInput(new Bilingual());
+            int events = 0;
+            WindowEvent count = (hook,what,window,item,child,thread,time) => { events++; adapter.RequestInspection(); };
+            IntPtr focus = SetWinEventHook(0x8005,0x8005,IntPtr.Zero,count,0,0,2);
+            int id = Interlocked.Increment(ref adapter.generation);
+            var watch = new Thread(() => adapter.Watch(id)) { IsBackground = true };
+            watch.SetApartmentState(ApartmentState.MTA);
+            watch.Start();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            int last = 0, lastGlances = 0;
+            for (int part = 1; part <= 6; part++)
+            {
+                bool clicked = false;
+                while (clock.Elapsed.TotalSeconds < seconds * part / 6.0)
+                {
+                    System.Windows.Forms.Application.DoEvents();
+                    if (click == 0 || (int)clock.Elapsed.TotalSeconds % click != 0) clicked = false;
+                    else if (!clicked) { clicked = true; adapter.RequestInspection(); }
+                    Thread.Sleep(10);
+                }
+                using (var self = System.Diagnostics.Process.GetCurrentProcess())
+                    Console.WriteLine("{0,4:0} s  {1:0.0} inspections and {6:0.0} glances a second  private {2:0.0} MB  focus events {3}  field {4}  idle {5} ms",clock.Elapsed.TotalSeconds,
+                        (adapter.inspections - last) * 6.0 / seconds,self.PrivateMemorySize64 / 1048576.0,events,adapter.current != null,(uint)Environment.TickCount - LastInputTime(),
+                        (adapter.glances - lastGlances) * 6.0 / seconds);
+                last = adapter.inspections;
+                lastGlances = adapter.glances;
+            }
+            Interlocked.Increment(ref adapter.generation);
+            if (focus != IntPtr.Zero) UnhookWinEvent(focus);
+            GC.KeepAlive(count);
+        }
         // Repeats the focus inspection on whatever has the focus. Reads only, sends nothing.
         internal static void Soak(int rounds,int part)
         {
@@ -304,13 +343,90 @@ namespace XTyping
             Console.WriteLine($"{script.Sum(k => k.Length)} keys, {count} checks, {failures} failures");
             return failures == 0 ? 0 : 1;
         }
+        // Types short lines and counts the ones that do not begin with a capital.
+        static int LiveEnter(int rounds,int pause)
+        {
+            Application.EnableVisualStyles();
+            int wrong = 0, done = 0;
+            using (var form = new Form { Text = "X-Typing • Đo chữ đầu dòng sau Enter", Width = 460, Height = 200, TopMost = true })
+            using (var adapter = new WindowsInput(new Bilingual(),true) { AcceptSimulated = true })
+            {
+                form.Shown += async (s,e) =>
+                {
+                    form.Activate();
+                    for (int i = 0; i < 50 && !adapter.IsForeground(form.Handle); i++) await Task.Delay(100);
+                    adapter.Start();
+                    foreach (bool rich in new[] { false, true })
+                        using (TextBoxBase box = rich ? (TextBoxBase)new RichTextBox { Dock = DockStyle.Fill } : new TextBox { Multiline = true, AcceptsReturn = true, Dock = DockStyle.Fill })
+                        {
+                            form.Controls.Add(box);
+                            box.Focus();
+                            adapter.Reset();
+                            await Task.Delay(400);
+                            for (int i = 0; i < rounds; i++)
+                                foreach (char c in "tooi ddi\n")
+                                {
+                                    if (!WindowsInput.Tap(form.Handle,c == '\n' ? 13 : char.ToUpperInvariant(c),false)) { form.Close(); return; }
+                                    await Task.Delay(c == '\n' ? pause : 15);
+                                }
+                            await Task.Delay(150);
+                            string[] lines = box.Text.Replace("\r","").Split(new[] { '\n' },StringSplitOptions.RemoveEmptyEntries);
+                            done += lines.Length;
+                            wrong += lines.Count(l => l != "Tôi đi");
+                            foreach (var g in lines.GroupBy(l => l)) Console.WriteLine((rich ? "RichTextBox " : "TextBox ") + g.Key + " x " + g.Count());
+                        }
+                    form.Close();
+                };
+                Application.Run(form);
+            }
+            Console.WriteLine($"{done} lines, {wrong} wrong, {pause} ms after Enter");
+            return 0;
+        }
+        // How long after Enter the field is known again. Keys that come sooner are passed on as they are.
+        static int LiveReady(int rounds)
+        {
+            Application.EnableVisualStyles();
+            using (var form = new Form { Text = "X-Typing • Đo độ trễ nhận ô nhập", Width = 460, Height = 200, TopMost = true })
+            using (var box = new TextBox { Multiline = true, Dock = DockStyle.Fill })
+            using (var adapter = new WindowsInput())
+            {
+                form.Controls.Add(box);
+                form.Shown += async (s,e) =>
+                {
+                    form.Activate();
+                    for (int i = 0; i < 50 && !adapter.IsForeground(form.Handle); i++) await Task.Delay(100);
+                    box.Focus();
+                    adapter.Start();
+                    await Task.Run(() =>
+                    {
+                        var random = new Random(7);
+                        var times = new System.Collections.Generic.List<double>();
+                        for (int i = 0; i < rounds; i++)
+                        {
+                            Thread.Sleep(random.Next(60,1700));
+                            if (!adapter.IsForeground(form.Handle)) break;
+                            var clock = System.Diagnostics.Stopwatch.StartNew();
+                            adapter.Reset();
+                            while (!adapter.Ready && clock.ElapsedMilliseconds < 1000) Thread.SpinWait(200);
+                            times.Add(clock.Elapsed.TotalMilliseconds);
+                        }
+                        times.Sort();
+                        double At(double part) => times.Count == 0 ? -1 : times[(int)Math.Min(times.Count - 1,times.Count * part)];
+                        Console.WriteLine($"{times.Count} rounds: known again after {At(0.5):0.0} ms (median), {At(0.9):0.0} (90%), {At(1):0.0} (longest), {times.Count(t => t > 15)} over 15 ms, {times.Count(t => t > 50)} over 50 ms");
+                    });
+                    form.Close();
+                };
+                Application.Run(form);
+            }
+            return 0;
+        }
         static int LiveHook()
         {
             Application.EnableVisualStyles();
             var shared = new Bilingual();
             using (var form = new Form { Text = "X-Typing • Kiểm tra móc bàn phím", Width = 460, Height = 200, TopMost = true })
             using (var reader = new Proofreader(shared))
-            using (var adapter = new WindowsInput(shared) { AcceptSimulated = true, Proof = reader })
+            using (var adapter = new WindowsInput(shared,true) { AcceptSimulated = true, Proof = reader })
             {
                 async Task<bool> Keys(string text)
                 {
@@ -349,6 +465,7 @@ namespace XTyping
                                 await Task.Delay(150);
                                 for (int i = 0; i < 20 && !adapter.Ready; i++) await Task.Delay(50);
                                 string label = box.GetType().Name + " " + keys.Replace("\n","⏎").Replace("\b","<").Replace("\f","^");
+                                Eq(adapter.Ready || !adapter.IsForeground(form.Handle),true,label + " recognized the field");
                                 bool sent = await Keys(keys);
                                 Eq(sent,true,label + " kept the focus");
                                 if (sent) Eq(box.Text.Replace("\r",""),expected,label);
@@ -372,12 +489,41 @@ namespace XTyping
                         reader.Use(Proofing.Model,judge,false,"test");
                         foreach (string[] c in new[] {
                             new[] { "tooi ddang suwax nhaf …","Tôi đang sửa nhà " }, new[] { "tooi ddang suwax nhaf ddeer…","Tôi đang sửa nhà để" },
-                            new[] { "tooi ddang suwax nhaf ddeer… owr ","Tôi đang sửa nhà để ở " }, new[] { "ho ddang suwax cuwar …\b","Ho đang sữa cửa " } })
+                            new[] { "tooi ddang suwax nhaf ddeer… owr ","Tôi đang sửa nhà để ở " }, new[] { "tooi ddang suwax nhaf\n…","Tôi đang sữa nhà\n" } })
                         {
                             await Check(Lines(),caps + c[0],c[1]);
                             await Check(new RichTextBox(),caps + c[0],c[1]);
                         }
+                        // Taken back with Backspace, and then left alone for as long as X-Typing runs.
+                        foreach (bool rich in new[] { false, true })
+                            using (var fresh = new Proofreader(shared))
+                            {
+                                adapter.Proof = fresh;
+                                fresh.Use(Proofing.Model,judge,false,"test");
+                                foreach (string keys in new[] { "ho ddang suwax cuwar …\b", "ho ddang suwax cuwar …" })
+                                    await Check(rich ? new RichTextBox() : Lines(),caps + keys,"Ho đang sữa cửa ");
+                                adapter.Proof = reader;
+                            }
                         reader.Use(Proofing.Off,null,false,"");
+                        // Nothing tells that a box became read-only: a glance has to notice, long after the last key.
+                        using (var box = new TextBox { Dock = DockStyle.Fill })
+                        {
+                            form.Controls.Add(box);
+                            box.Focus();
+                            adapter.Reset();
+                            await Task.Delay(2500);
+                            int full = adapter.Inspections;
+                            await Task.Delay(1500);
+                            bool front = adapter.IsForeground(form.Handle);
+                            Eq(adapter.Ready || !front,true,"field known while idle");
+                            Eq(adapter.Inspections - full <= 1 || !front,true,"glances instead of inspections: " + (adapter.Inspections - full));
+                            box.ReadOnly = true;
+                            await Task.Delay(1200);
+                            Eq(adapter.Ready && front,false,"read-only noticed");
+                            box.ReadOnly = false;
+                            await Task.Delay(1200);
+                            Eq(adapter.Ready || !front,true,"writable again noticed");
+                        }
                         // A box that completes what is typed: "tie" shows "tie dài" with " dài" selected.
                         var source = new AutoCompleteStringCollection();
                         source.AddRange(new[] { "tie dài","vie xa" });
