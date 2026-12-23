@@ -452,20 +452,64 @@ namespace XTyping
             var info = new LastInput { Size = (uint)Marshal.SizeOf(typeof(LastInput)) };
             return GetLastInputInfo(ref info) ? info.Time : (uint)Environment.TickCount;
         }
-        // Every UI Automation query costs time and leaves some 300 to 500 bytes of native memory behind for
-        // good, whichever interface asks. So the field is only inspected all the time for a second after
-        // something that may have moved the focus. Otherwise an answer stays good for so many milliseconds,
-        // in case an application did not tell; keys are refused when it is older than 600.
-        internal static int GoodFor(uint now,uint input,uint moved) =>
-            unchecked((int)(now - moved)) < 1000 ? 0 : unchecked((int)(now - input)) < 1500 ? 250 : 500;
+        // An inspection holds the focused element, and that leaves about 2 KB of native memory behind for good.
+        // So the field is only inspected at once after something that may have moved the focus or the caret.
+        // Then a glance shows whether it is still the same field. An answer stays good for so many
+        // milliseconds; keys are refused when it is older than 600.
+        internal static int GoodFor(uint now,uint input,uint moved)
+        {
+            int since = unchecked((int)(now - moved));
+            return since < 150 ? 0 : since < 1000 ? 60 : unchecked((int)(now - input)) < 1500 ? 250 : 500;
+        }
+        // An application may take a while to move its caret, and a glance does not show that. So it is
+        // inspected again some 0.3 and 1 seconds after a click or a key that may have moved it.
+        internal static bool Settled(uint now,uint inspected,uint moved)
+        {
+            int since = unchecked((int)(now - moved));
+            return unchecked((int)(inspected - moved)) >= (since < 300 ? 100 : since < 1000 ? 300 : 1000);
+        }
         // Keys that only add to the text where the caret is, or erase there.
         internal static bool OnlyTypes(int vk,bool combined) =>
             !combined && (vk == 8 || vk == 32 || (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) || (vk >= 0x60 && vk <= 0x6F) ||
             (vk >= 0xBA && vk <= 0xC0) || (vk >= 0xDB && vk <= 0xDF) || vk == 0xE2 || vk == 16 || vk == 20 || vk == 0xA0 || vk == 0xA1);
-        int inspections; // for the soak test
+        // What tells one field from another. Only these values are fetched and no element is held, which
+        // leaves next to nothing in memory.
+        static readonly AutomationProperty[] Told = { AutomationElement.RuntimeIdProperty, AutomationElement.IsPasswordProperty,
+            ValuePattern.IsReadOnlyProperty };
+        static readonly CacheRequest Values = OnlyValues();
+        static CacheRequest OnlyValues()
+        {
+            // Without a filter the answer takes a third of the time, and a key may be waiting for it.
+            var request = new CacheRequest { AutomationElementMode = AutomationElementMode.None, TreeScope = TreeScope.Element,
+                TreeFilter = Condition.TrueCondition };
+            foreach (var property in Told) request.Add(property);
+            return request;
+        }
+        internal static object[] Glance()
+        {
+            try
+            {
+                using (Values.Activate())
+                {
+                    var element = AutomationElement.FocusedElement;
+                    return element == null ? null : Array.ConvertAll(Told,p => element.GetCachedPropertyValue(p));
+                }
+            }
+            catch (Exception) { return null; /* Closed, unsupported or denied: ask in full. */ }
+        }
+        // An element without an identity cannot be told from another one.
+        internal static bool Alike(object[] first,object[] second)
+        {
+            if (first == null || second == null || first.Length != second.Length || !(first[0] is int[] id) || id.Length == 0) return false;
+            for (int i = 0; i < first.Length; i++)
+                if (first[i] is int[] a ? !SameIdentity(a,second[i] as int[]) : !Equals(first[i],second[i])) return false;
+            return true;
+        }
+        int inspections, glances; // for the soak test
         void Watch(int id)
         {
-            uint inspected = 0;
+            uint inspected = 0, checkedAt = 0;
+            object[] seen = null; // at the last inspection, unless something was moving
             int inspectedEpoch = -1;
             IntPtr inspectedWindow = IntPtr.Zero, inspectedFocus = IntPtr.Zero;
             while (Volatile.Read(ref generation) == id)
@@ -475,20 +519,38 @@ namespace XTyping
                 uint now = (uint)Environment.TickCount;
                 bool still = before == inspectedEpoch && window == inspectedWindow && focus == inspectedFocus;
                 if (!still) Volatile.Write(ref moved,(int)now);
-                else if (unchecked(now - inspected) < GoodFor(now,LastInputTime(),(uint)Volatile.Read(ref moved)))
+                uint change = (uint)Volatile.Read(ref moved);
+                int good = still ? GoodFor(now,LastInputTime(),change) : 0;
+                object[] glance = null;
+                if (good > 0)
                 {
-                    Field same = current;
-                    if (same != null) same.Timestamp = (int)now;
-                    lock (wake) Monitor.Wait(wake,65);
-                    continue;
+                    bool same = unchecked(now - checkedAt) < good;
+                    if (!same && engine.Vietnamese)
+                    {
+                        glances++;
+                        glance = Glance();
+                        // The font or what kind of field it is may change unseen, so now and then it is inspected anyway.
+                        same = Settled(now,inspected,change) && Alike(seen,glance) &&
+                            unchecked(now - inspected) < (current == null ? 2000 : 10000);
+                        if (same) checkedAt = now;
+                        if (before != Volatile.Read(ref epoch)) continue;
+                    }
+                    if (same)
+                    {
+                        Field field = current;
+                        if (field != null) field.Timestamp = (int)now;
+                        lock (wake) Monitor.Wait(wake,65);
+                        continue;
+                    }
                 }
-                inspected = now;
+                seen = null;
+                inspected = checkedAt = now;
                 inspectedEpoch = before;
                 inspectedWindow = window;
                 inspectedFocus = focus;
                 Field next = null;
                 inspections++;
-                try { next = engine.Vietnamese ? Inspect(true) : null; }
+                try { next = engine.Vietnamese ? Inspect(true) : null; seen = glance; }
                 catch (Exception) { /* Provider closed, unsupported, or denied. Pass through. */ }
                 if (Volatile.Read(ref generation) != id) return;
                 // Never re-stamp a stale inspection after a mouse click or mode change.
@@ -637,6 +699,19 @@ namespace XTyping
         bool placed; // sentence knows where the caret is in this epoch
         Field line; // where Enter was pressed
         int lineEpoch;
+        bool breaks; // Enter there can only have started a new line
+        int broken; // and when that was
+        // The boxes of Windows itself with more than one line. Each is a window of its own, so as long as the
+        // focus is on that window the keys go to the same box. Pages and documents have many fields in one window.
+        static bool ManyLines(Field field) => field != null && !field.Terminal && !field.Direct &&
+            NativeEditor(ClassOf(field.Focus)) && (GetWindowLong(field.Focus,-16) & 4) != 0;
+        // The next letter may come before the box has been inspected again.
+        void Stay(Field field)
+        {
+            Interlocked.CompareExchange(ref current,new Field { Window = field.Window, Focus = field.Focus, Font = field.Font,
+                Encoding = field.Encoding, Identity = field.Identity, Plain = field.Plain, Suggests = field.Suggests,
+                Timestamp = Environment.TickCount, Epoch = Volatile.Read(ref epoch) },null);
+        }
         // Programs in which a capital after a new line would damage the text.
         static readonly HashSet<string> CodeEditors = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
             "Code", "Code - Insiders", "VSCodium", "Cursor", "Windsurf", "Trae", "Kiro", "Antigravity", "devenv", "idea64", "pycharm64",
@@ -675,7 +750,9 @@ namespace XTyping
             var requested = Volatile.Read(ref manual);
             if (requested != null && GetForegroundWindow() != requested.Window) { CancelDirect(); return false; }
             // Enter again on an empty line is still the end of a line of text.
-            Field from = vk == 13 && (sentence.Prose || (line != null && lineEpoch == now)) ? current : null;
+            Field left = current;
+            bool stays = vk == 13 && requested == null && !Down(17) && !Down(18) && !Down(91) && !Down(92) && ManyLines(left);
+            Field from = stays || vk == 13 && (sentence.Prose || (line != null && lineEpoch == now)) ? left : null;
             bool handled = Compose(vk,scan,extended,requested != null);
             if (vk == 9 || vk == 13 || vk == 27)
             {
@@ -685,6 +762,9 @@ namespace XTyping
                 session.Reset();
                 line = from;
                 lineEpoch = Volatile.Read(ref epoch);
+                breaks = stays;
+                broken = Environment.TickCount;
+                if (stays) Stay(left);
             }
             return handled;
         }
@@ -726,7 +806,9 @@ namespace XTyping
                     SameIdentity(line.Identity,c.Identity);
                 // Enter may also have picked a suggestion or started a search. Then the text
                 // goes on, usually with a space.
-                string before = c.Before ?? (newLine && vk >= 65 && vk <= 90 ? "" : null);
+                bool starts = newLine && vk >= 65 && vk <= 90;
+                // What was read right after Enter may still be the text before it.
+                string before = starts && breaks && unchecked(Environment.TickCount - broken) < 400 ? "" : c.Before ?? (starts ? "" : null);
                 sentence.Seed(before);
                 session.Join(before,Target == Alphabet.Auto ? c.Encoding : Target);
                 line = null;

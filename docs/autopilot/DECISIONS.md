@@ -113,3 +113,10 @@
 - Chọn: Nghe sự kiện đổi tiêu điểm của Windows, hỏi dày một giây sau khi có gì đó đổi, còn lại 2 đến 4 lần mỗi giây
 - Lý do (tiêu chí chất lượng cuối): Mỗi lần hỏi để lại 300 đến 500 byte dù gọi cách nào (đo COM, dọn rác, đổi luồng), nên phải hỏi ít đi. Sự kiện còn báo đổi ô nhanh hơn dò định kỳ. Tiến trình phụ thêm độ trễ và một chỗ hỏng mới
 - Đường lùi: Cho WindowsInput.GoodFor luôn trả 0 và bỏ ListenForFocus
+
+### D-019 · 2026-12-23T00:31:50+00:00 · Làm sao để theo dõi ô đang nhập mà không để lại bộ nhớ
+
+- Phương án: (1) Sau khi có gì đó đổi thì dò đầy đủ vài lần trong một giây, còn lại chỉ đọc ba thuộc tính của ô (Glance) và dò đầy đủ khi chúng khác · (2) Chỉ dò thưa hơn như D-018 · (3) Dò trong một tiến trình phụ và khởi động lại nó mỗi giờ
+- Chọn: Sau khi có gì đó đổi thì dò đầy đủ vài lần trong một giây, còn lại chỉ đọc ba thuộc tính của ô (Glance) và dò đầy đủ khi chúng khác
+- Lý do (tiêu chí chất lượng cuối): Đo cạnh nhau: phần để lại nằm hết ở việc giữ phần tử đang có tiêu điểm, đọc thuộc tính không giữ phần tử thì gần như không để lại gì. Độ trễ nhận lại ô không đổi. Thay cho nhịp dò của D-018, vẫn giữ sự kiện đổi tiêu điểm
+- Đường lùi: Trong WindowsInput.Watch bỏ nhánh Glance, để mọi lần đến hạn đều gọi Inspect
