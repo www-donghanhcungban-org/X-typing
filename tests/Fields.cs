@@ -62,6 +62,14 @@ namespace XTyping
         internal bool Ready => current != null;
         internal int Inspections => inspections;
         internal bool ProbeBrowser() => Inspect(true) != null;
+        internal bool PendingInspection()
+        {
+            // The UIA worker is still inspecting the previous field when a Tab
+            // changes focus. The notification must survive until the next wait.
+            RequestInspection();
+            RequestInspection();
+            return WaitForInspection(0) && !WaitForInspection(0);
+        }
         // Follows the focus for so many seconds as the application does, but without any keyboard hook, and
         // counts how often UI Automation was asked. Something pretends to be a click every so many seconds, or never.
         internal static void Observe(int seconds,int click)
