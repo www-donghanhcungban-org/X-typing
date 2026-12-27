@@ -98,16 +98,17 @@ namespace XTyping
         readonly Bilingual engine;
         volatile Field current;
         int epoch, generation;
-        readonly object wake = new object();
+        // Focus can move during a UIA call. Keep one pending wake until Watch
+        // consumes it, even if the worker was not waiting at the time.
+        readonly AutoResetEvent wake = new AutoResetEvent(false);
         // When something last happened that may have moved the focus or the caret.
         int moved = Environment.TickCount;
         void RequestInspection()
         {
             Volatile.Write(ref moved,Environment.TickCount);
-            if (!Monitor.TryEnter(wake)) return;
-            try { Monitor.PulseAll(wake); }
-            finally { Monitor.Exit(wake); }
+            wake.Set();
         }
+        bool WaitForInspection(int timeout = 65) => wake.WaitOne(timeout);
         public Alphabet Target { get; set; }
         // Keys sent by other programs are never composed. Only the hook test turns this on.
         internal bool AcceptSimulated { get; set; }
@@ -539,7 +540,7 @@ namespace XTyping
                     {
                         Field field = current;
                         if (field != null) field.Timestamp = (int)now;
-                        lock (wake) Monitor.Wait(wake,65);
+                        WaitForInspection();
                         continue;
                     }
                 }
@@ -564,7 +565,7 @@ namespace XTyping
                     if (next != null) next.Epoch = nextEpoch;
                 }
                 current = next;
-                lock (wake) Monitor.Wait(wake,65);
+                WaitForInspection();
             }
         }
 

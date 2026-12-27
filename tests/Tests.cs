@@ -141,6 +141,11 @@ namespace XTyping
         // Not Vietnamese and not a repairable slip: back to what was typed.
         static void English(Bilingual b)
         {
+            foreach (string word in new[] { "web", "Web", "WEB", "webchat", "website", "webapp", "webmail", "webhook", "zalo", "Zalo" })
+            {
+                Eq(Type(new Session(b), "", word),word,"live " + word);
+                Eq(Type(new Session(b), "", word + " "),word + " ","commit " + word);
+            }
             foreach (string word in ("google facebook school book good look tool available many music back time mail " +
                 "technology business process lesson boss coffee committee tomorrow different effort office issue " +
                 "ghana boston asus meters charts days best bates tanya mafia rolex Google GOOGLE JavaScript USB ISO DVD HTML JQuery zoom www doesn kool tweeting").Split(' '))
@@ -466,6 +471,8 @@ namespace XTyping
             foreach (int vk in new[] { 9, 13, 32, 57, 0xBD, 0xDE, 0xE2 }) Eq(WindowsInput.EndsWord(vk),true,"ends a word " + vk);
             foreach (int vk in new[] { 8, 27, 37, 46, 65, 0x70 }) Eq(WindowsInput.EndsWord(vk),false,"does not end a word " + vk);
             Eq(WindowsInput.GoodFor(10000,2000,1000),500,"idle computer");
+            using (var adapter = new WindowsInput())
+                Eq(adapter.PendingInspection(),true,"focus changes during UIA inspection wake the next pass");
             Eq(WindowsInput.GoodFor(10000,9900,1000),250,"typing");
             Eq(WindowsInput.GoodFor(10000,9900,9860),0,"right after a click or Tab");
             Eq(WindowsInput.GoodFor(10000,10001,1000),250,"a key in between");
@@ -501,6 +508,16 @@ namespace XTyping
             Eq(WindowsInput.CanType(false,true,true,false,true,false,true,false),true,"terminal automatic");
             Eq(WindowsInput.CanType(false,true,false,false,false,false,true,false),true,"terminal without edit control");
             Eq(WindowsInput.IsChatHost("Zalo","Chrome_WidgetWin_1"),true,"Zalo desktop");
+            Eq(WindowsInput.IsChatHost("ZaloHelper","Chrome_WidgetWin_1"),false,"no helper exemption");
+            foreach (string process in new[] { "Zalo", "ZALO", "ZaloHelper", "ZaloExecutable", "chrome" })
+            {
+                bool chat = WindowsInput.IsChatHost(process,"Chrome_WidgetWin_1");
+                bool chatExpected = process.Equals("Zalo",StringComparison.OrdinalIgnoreCase);
+                Eq(WindowsInput.CanType(false,false,false,false,false,false,false,chat),chatExpected,process + " unclassified chat");
+                Eq(WindowsInput.CanType(true,false,true,true,false,true,false,chat),false,process + " password");
+                Eq(WindowsInput.CanType(false,true,true,true,false,true,false,chat),false,process + " read only");
+                Eq(WindowsInput.CanType(false,false,true,true,false,true,false,chat),true,process + " text editor");
+            }
             Eq(WindowsInput.IsChatHost("chrome","Chrome_WidgetWin_1"),false,"browser excluded");
             Eq(WindowsInput.IsChatHost("Zalo","Edit"),false,"native field uses normal checks");
             Eq(WindowsInput.CanType(false,true,true,false,true,false,true,true),true,"terminal explicit");
@@ -691,6 +708,7 @@ namespace XTyping
             if (args.Length == 3 && args[0] == "LiveText") return LiveText(args[1],int.Parse(args[2]));
             if (args.Length == 2 && args[0] == "LiveOmnibox") return LiveOmnibox(args[1]);
             if (args.Length == 1 && args[0] == "BrowserFields") return BrowserFields();
+            if (args.Length == 2 && args[0] == "LiveWeb") return LiveWeb(args[1]);
             if (args.Length == 1 && args[0] == "LiveFields")
             {
                 using (var log = new System.IO.StreamWriter("dist/fields.log",false) { AutoFlush = true })

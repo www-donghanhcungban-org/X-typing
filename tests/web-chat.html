@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>X-Typing field tests</title>
+<input autofocus aria-label="XT input">
+<input type="search" aria-label="XT search">
+<input role="combobox" aria-expanded="false" aria-label="XT combo">
+<textarea aria-label="XT textarea"></textarea>
+<div contenteditable="true" role="textbox" aria-label="XT chat"></div>
+<div contenteditable="true" aria-label="XT rich"></div>
+<div contenteditable="plaintext-only" role="textbox" aria-label="XT plain"></div>
+<input type="password" aria-label="XT password">
+<input readonly aria-label="XT locked">
+<select aria-label="XT select"><option>Chọn</option></select>
+<script>
+for (const field of document.querySelectorAll('[aria-label]:not([type=password])')) {
+  field.oninput = () => {
+    const text = field.value ?? field.textContent;
+    document.title = 'X-Typing field tests ' + text.replaceAll('\u00a0',' ');
+  };
+  field.onfocus = () => document.title = 'X-Typing field tests';
+}
+</script>

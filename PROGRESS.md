@@ -4,6 +4,10 @@ Cập nhật ngày 23/12/2026. Nhánh fix/focus-memory, đích: claude/phone-sho
 
 ## Đang làm
 
+LiveHook chạy lại sau sửa đạt 129/129 với cửa sổ thử ở phía trước. Một số lượt trước mất tiêu điểm, có lượt không sửa được “sữa nhà” thành “sửa nhà” khi thử soát câu. Theo dõi thêm khi chuyển ứng dụng giữa lúc chờ soát câu.
+
+27/12/2026 · Nhánh `fix/web-chat-input`, mã `bef8f5f`. Đã sửa AUD-CODE-019 và AUD-CODE-020. Gate-fast đạt 2.319 bài và 5 bài máy chủ, UI đạt 2.781 bài, Fuzz 10000 27 không có phiên hỏng. [LiveWeb](docs/ENGINE.md#thử-nhanh-ô-web-và-chat-trên-windows) đạt trên Chrome và Edge với 7 ô nhập và 3 ô loại trừ mỗi trình duyệt. Thử bằng phím mô phỏng trên trang cục bộ. Đã kiểm tra quy tắc Zalo bằng test, chưa gõ vào Zalo Desktop thật. Bản sửa dùng cục bộ, chưa ký hoặc phát hành OTA.
+
 Phiên bản 1.5.0: từ không phải tiếng Việt trở về phím gốc (D-011), viết hoa đầu câu, từ trùng hai tiếng theo ngữ cảnh, Backspace xóa từng chữ (D-012), bật tiếng Việt thì ưu tiên tiếng Việt (D-013), sửa chính tả theo xác suất (D-014), móc bàn phím chạy luồng riêng. Số đo ở docs/ENGINE.md, phát hiện ở docs/ops/AUDIT-STATUS.md. Không phát hành riêng, nằm trong 1.6.0.
 
 Phiên bản 1.6.0, chủ dự án phát hành ngày 23/12/2026 từ `80dee96`: trợ lý AI soát cả câu, nhật ký, máy nhận báo cáo `server/report.py` (D-015, D-016, D-017). Đã qua ba lượt rà độc lập (bảo mật, tính đúng, bản sửa), phát hiện đã sửa. Chi tiết ở docs/AGENT.md.

@@ -130,3 +130,11 @@ D-005 mở rộng UI Automation cho vùng soạn có TextPattern xác nhận đ�
 - Chrome và Edge mỗi trình duyệt đạt 9/9 trường hợp. Văn bản, tìm kiếm, textarea, contenteditable có và không có role textbox nhận đúng “tiếng việt”. Password, readonly, select và button bị loại.
 - Chạy lại trên máy Windows tương tác bằng `pwsh -File build.ps1`, rồi `dist/Tests.exe LiveFields` và giữ cửa sổ thử ở trước. Xem dist/fields.log. Với trình duyệt, chạy `dist/Tests.exe BrowserFields` rồi mở ngay tests/fields.html ở cửa sổ riêng và giữ tiêu điểm trong trang. Chỉ chạy trên trang thử cục bộ. Các phép thử gọi trực tiếp bộ xử lý từng phím tieengs vieetj và gửi kết quả qua SendInput. Không kiểm tra đường đi từ bàn phím vật lý tới hook.
 - Chưa xác nhận Word, Excel, Zalo, AutoCAD, Revit, Remote Desktop, Terminal và các ứng dụng chạy quyền cao bằng bộ thử này. Không dùng gõ trực tiếp trên trường bí mật.
+
+## Thử nhanh ô web và chat trên Windows
+
+Sau khi chạy `.\build.ps1 Test`, chạy `dist\Tests.exe LiveWeb "C:\Program Files\Google\Chrome\Application\chrome.exe"` hoặc thay đường dẫn bằng tệp msedge.exe. Chạy riêng từng lượt khi không dùng bàn phím, chuột. Cửa sổ phải ở phía trước. Nếu mất tiêu điểm thì lượt thử chưa hợp lệ.
+
+Bài thử dùng hồ sơ mới và trang cục bộ `tests/web-chat.html`. Mỗi phím mô phỏng đều được kiểm tra đích theo tiến trình, cửa sổ và tiêu đề. Câu thử là `tooi gox tieengs vieetj webchat zalo`. Bảy ô nhận chữ gồm input, search, combobox, textarea và ba dạng contenteditable. Kiểm tra thêm trạng thái bộ gõ tại ô mật khẩu, ô chỉ đọc và danh sách chọn. Không gõ vào ba ô này.
+
+Các bài trong `tests/Tests.cs` kiểm riêng quyết định cho phép gõ với tên tiến trình Zalo, ZaloHelper, ZaloExecutable và chrome. Chỉ Zalo với lớp Chrome_WidgetWin_ được dùng ngoại lệ khi thiếu loại ô. Ô mật khẩu và chỉ đọc vẫn bị loại. Các bài này chưa xác minh được giao diện Zalo Desktop thật.
