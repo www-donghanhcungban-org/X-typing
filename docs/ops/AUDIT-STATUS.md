@@ -51,3 +51,5 @@
 | AUD-TEST-001 | 🟢 | mở | Chưa thử 1.5.0 trong Word, Excel, Zalo, AutoCAD, Firefox, Windows Terminal | chưa biết: cần người dùng máy thật theo ma trận ở docs/ENGINE.md |  |  |
 | AUD-TEST-002 | 🟢 | đã sửa | Mã cuối chưa được gõ lại qua móc bàn phím thật; LiveHook của 1.6.0 còn bỏ qua chính cửa sổ thử | đo được: `Tests.exe LiveHook` 129/129; `Tests.exe LiveText` 66/66 với 3.118 phím trước D-019 | tay: `dist/Tests.exe LiveHook` | #17 |
 | AUD-HAR-001 | 🟢 | mở | Thiếu BLUEPRINT.md và GO-NO-GO.md nên release-check chưa thể GO | đo được: `xt.py blueprint-status BLUEPRINT.md` báo không có tệp |  |  |
+| AUD-CODE-019 | 🟠 | đã sửa | Từ ghép web đổi thành ưeb trước khi nhấn cách | đo được: webchat, webapp, webmail, webhook đều sai trước sửa | `python build.py Test` | bef8f5f |
+| AUD-CODE-020 | 🟠 | đã sửa | Thông báo đổi ô đến trong lúc kiểm tra UIA không đánh thức lượt sau | đo được: PendingInspection trả false trước sửa, true sau sửa | `python build.py Test` | bef8f5f |
